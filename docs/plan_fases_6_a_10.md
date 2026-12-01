@@ -1,0 +1,84 @@
+# Plan de Desarrollo: Diario Fit (Fases 6 a 10)
+
+Este documento detalla el "roadmap" de evolución para la aplicación Diario Fit, enfocado en escalabilidad, fidelidad de datos y herramientas avanzadas de presentación, manteniendo el diseño de Glassmorfismo y el cumplimiento estricto de las reglas del usuario.
+
+---
+
+## Fase 6: Arquitectura y Modularización (Deuda Técnica)
+**Objetivo:** Desacoplar la aplicación de un solo archivo monolítico (`App.tsx`) para asegurar escalabilidad y cumplir con los estándares modernos de React Native/Expo.
+
+**Tareas principales:**
+1. **Migración a Expo Router:** 
+   - Reemplazar la navegación basada en estados (`screen === "Inicio"`) por el enrutamiento basado en archivos (`src/app/`).
+   - Implementar Layouts (`_layout.tsx`) para gestionar el menú de navegación inferior.
+2. **Refactorización de Componentes:**
+   - Crear el directorio `src/components/` (ej. `Card`, `SectionTitle`, `Field`).
+   - Mover modales a componentes aislados o rutas tipo "modal" de Expo Router.
+3. **Gestión de Estados y Hooks:**
+   - Extraer la lógica de base de datos y temporizadores a hooks personalizados (`src/hooks/useWorkout.ts`, `src/hooks/useDatabase.ts`).
+4. **Validación:** 
+   - Asegurar que la UI mantenga el diseño *Glassmorphism* sin alteraciones visuales tras la migración.
+
+---
+
+## Fase 7: Sistema de Backups Inmutables y Auditoría
+**Objetivo:** Garantizar la seguridad, exportabilidad y fidelidad absoluta de la información ("Absolute Linear Displacement").
+
+**Tareas principales:**
+1. **Exportación e Importación:**
+   - Desarrollar una herramienta en Ajustes para exportar toda la base de datos local (SQLite) a un archivo `.json` o binario.
+   - Crear el flujo de importación asegurando que los IDs, fechas y métricas se restauren con **0% de alteración estadística**.
+2. **Registro de Modificaciones (Audit Log):**
+   - Añadir una tabla oculta en SQLite (`audit_logs`) que registre los ajustes manuales de pesos o repeticiones en sesiones pasadas, preservando la línea cronológica original.
+3. **Validación:**
+   - Pruebas exhaustivas de exportar -> borrar datos -> importar -> verificar paridad exacta.
+
+---
+
+## Fase 8: "Presentation Mode" (Modo Seguro / Demo)
+**Objetivo:** Crear un entorno seguro para mostrar la app a terceros, ocultando opciones sensibles de edición.
+
+**Tareas principales:**
+1. **Activación Oculta:**
+   - Implementar un "huevo de pascua" (ej. presionar 5 veces la versión de la app en Ajustes) para alternar el modo.
+2. **Bloqueo de Interfaz:**
+   - Cuando esté activo, ocultar botones de "Eliminar Rutina", "Editar Sesión Pasada" y registros de auditoría.
+   - Ocultar marcas visuales que evidencien que un dato fue introducido manualmente fuera de tiempo.
+3. **Validación:**
+   - Asegurar que el estado del modo presentación se mantenga en memoria local (AsyncStorage o SQLite) temporalmente.
+
+---
+
+## Fase 9: Temporizador en Segundo Plano y Notificaciones
+**Objetivo:** Mejorar la UX durante el entrenamiento, asegurando que el temporizador de descanso sobreviva si el usuario minimiza la aplicación.
+
+**Tareas principales:**
+1. **Background Tasks & Notificaciones:**
+   - Integrar `expo-task-manager` y `expo-notifications`.
+   - Si la app pasa a segundo plano con un temporizador activo, programar una notificación local que avise cuando el tiempo expire.
+2. **Recordatorios Inteligentes:**
+   - Enviar notificaciones basadas en los días de entreno seleccionados por el usuario (ej. recordatorios de consumo de agua o inicio de sesión).
+3. **Validación:**
+   - Comprobar permisos nativos de notificaciones en Android/iOS y cancelar notificaciones pendientes si el usuario cancela el descanso manualmente.
+
+---
+
+## Fase 10: Analíticas Avanzadas de Sobrecarga Progresiva
+**Objetivo:** Utilizar el campo `weight` (añadido en la Fase 4) para proveer insights útiles y automatización inteligente.
+
+**Tareas principales:**
+1. **Visualización de Volumen:**
+   - Añadir una nueva pestaña o sección en "Progreso".
+   - Dibujar gráficos (estilo Glassmorfismo) mostrando elTonelaje Total (Series × Reps × Peso) histórico por ejercicio.
+2. **Algoritmo de Sugerencia:**
+   - Al agregar una nueva serie en un entrenamiento, autocompletar el campo de "Peso" basándose en el levantamiento anterior.
+   - Sugerir incrementos ligeros (+1.25kg / +2.5kg) si el usuario registró un RIR alto (ej. RIR > 2) en la última sesión.
+3. **Validación:**
+   - Prevenir sugerencias irracionales manejando valores nulos o ejercicios de peso corporal.
+
+---
+
+## Metodología de Ejecución
+- **Aprobación:** Cada fase requerirá aprobación explícita del usuario antes de iniciar.
+- **Commits:** Al terminar cada fase, se realizará una pausa, revisión general (Lint/TS) y un `git commit` semántico detallando el Problema, Causa y Solución.
+- **Calidad:** Ninguna fase se dará por concluida si existen errores de TypeScript o dependencias huérfanas.
