@@ -729,7 +729,7 @@ export default function App() {
   const [waterMlInput, setWaterMlInput] = useState("");
   const [discomfortInput, setDiscomfortInput] = useState("");
   const [supplementsInput, setSupplementsInput] = useState("");
-  const [sessionContextExpanded, setSessionContextExpanded] = useState(false);
+  const [sessionContextExpanded, setSessionContextExpanded] = useState(true);
   const [sessionContextError, setSessionContextError] = useState("");
   const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
   const [, setElapsedMinuteTick] = useState(0);
@@ -960,7 +960,7 @@ export default function App() {
     setDiscomfortInput(active?.discomfortNotes || "");
     setSupplementsInput(active?.supplements || "");
     setSessionContextError("");
-    setSessionContextExpanded(false);
+    setSessionContextExpanded(true);
   }, [active?.id]);
 
   useEffect(() => {
