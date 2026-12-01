@@ -1156,7 +1156,7 @@ export default function App() {
     setEditingRoutineId(routine?.id || null);
     setRoutineName(routine?.name || "");
     setRoutineNotes(routine?.notes || "");
-    setSelectedDays(routine?.days || []);
+    setSelectedDays(routine?.days || profileTrainingDays || []);
     setModal("routine");
   }
 
@@ -1293,7 +1293,13 @@ export default function App() {
         ...routine,
         exercises: existing?.exercises || routine.exercises,
       });
-      setModal(null);
+      if (!editingRoutineId) {
+        // Redirigir a la edición
+        setEditingRoutineId(routine.id);
+        // Mantener el modal abierto
+      } else {
+        setModal(null);
+      }
     }, "Rutina guardada.");
   }
 
@@ -1340,7 +1346,7 @@ export default function App() {
       : [...routine.exercises, exercise];
     await run(async () => {
       await saveRoutine({ ...routine, exercises });
-      setModal(null);
+      setModal("routine");
     }, "Ejercicio guardado.");
   }
 
@@ -1374,7 +1380,7 @@ export default function App() {
     await run(
       async () => {
         await saveRoutine({ ...routine, exercises });
-        setModal(null);
+        setModal("routine");
       },
       groupType === "superset" ? "Superserie creada." : "Circuito creado.",
     );
@@ -1427,6 +1433,10 @@ export default function App() {
   async function startWorkout(routine: Routine | null) {
     if (active) {
       setScreen("Entrenar");
+      return;
+    }
+    if (routine && routine.exercises.length === 0) {
+      notify("La rutina está vacía. Añade ejercicios antes de iniciarla.");
       return;
     }
     const reminder = JSON.parse(settings.reminder || "{}");
@@ -1608,6 +1618,12 @@ export default function App() {
 
   async function completeWorkout() {
     if (!active) return;
+    if (active.exercises.length === 0) {
+      notify(
+        "La sesión está vacía. Añade ejercicios o elimínala si no entrenaste.",
+      );
+      return;
+    }
     const { context, error: validationError } = readSessionContext();
     if (!context) {
       setSessionContextError(validationError);
@@ -2302,6 +2318,100 @@ export default function App() {
     );
   }
 
+  function renderRoutineExercises(routine: Routine) {
+    return (
+      <View style={{ marginTop: 20 }}>
+        <Text style={styles.fieldLabel}>Ejercicios de la rutina</Text>
+        {routine.exercises.length ? (
+          <NestableDraggableFlatList
+            data={routine.exercises}
+            keyExtractor={(exercise) => exercise.id}
+            scrollEnabled={false}
+            activationDistance={5}
+            onDragEnd={({ data }) =>
+              void run(async () => {
+                await saveRoutine({ ...routine, exercises: data });
+              }, "Orden de ejercicios guardado.")
+            }
+            renderItem={({ item: exercise, drag, isActive }) => {
+              const groupId = exercise.groupId;
+              return (
+                <View
+                  style={[
+                    styles.exerciseSummary,
+                    isActive && styles.draggingExercise,
+                  ]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Mantén para reordenar ${exercise.name}`}
+                    onLongPress={drag}
+                    delayLongPress={180}
+                    style={styles.dragHandle}>
+                    <Text style={styles.dragHandleText}>≡</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.exerciseSummaryMain}
+                    onPress={() => openExercise(routine.id, exercise)}>
+                    <Text style={styles.exerciseName}>{exercise.name}</Text>
+                    <Text style={styles.metaText}>
+                      {exercise.targetSets} × {exercise.minReps}–
+                      {exercise.maxReps} · RIR {exercise.targetRir} ·{" "}
+                      {exercise.restSeconds}s
+                    </Text>
+                    {exercise.groupType ? (
+                      <Text style={styles.groupBadgeText}>
+                        {exerciseGroupLabel(
+                          routine.exercises,
+                          exercise,
+                        )?.toLocaleUpperCase("es")}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                  {groupId ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Quitar ejercicio del grupo"
+                      onPress={() =>
+                        void clearExerciseGrouping(routine, groupId)
+                      }
+                      style={styles.groupRemoveButton}>
+                      <Text style={styles.groupRemoveText}>×</Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Editar ${exercise.name}`}
+                    onPress={() => openExercise(routine.id, exercise)}>
+                    <Text style={styles.chevron}>›</Text>
+                  </Pressable>
+                </View>
+              );
+            }}
+          />
+        ) : (
+          <Text style={styles.emptyRoutineText}>
+            Añade ejercicios y mantenlos presionados para cambiar su orden.
+          </Text>
+        )}
+        <View style={styles.buttonRow}>
+          <Button
+            title="+ Ejercicio"
+            variant="secondary"
+            small
+            onPress={() => openExerciseLibrary(routine.id)}
+          />
+          <Button
+            title="Superset / circuito"
+            variant="secondary"
+            small
+            onPress={() => openExerciseGrouping(routine)}
+            disabled={routine.exercises.length < 2}
+          />
+        </View>
+      </View>
+    );
+  }
+
   function renderRoutines() {
     return (
       <>
@@ -2336,91 +2446,11 @@ export default function App() {
                 <Text style={styles.actionText}>Editar</Text>
               </Pressable>
             </View>
-            {routine.exercises.length ? (
-              <NestableDraggableFlatList
-                data={routine.exercises}
-                keyExtractor={(exercise) => exercise.id}
-                scrollEnabled={false}
-                activationDistance={5}
-                onDragEnd={({ data }) =>
-                  void run(async () => {
-                    await saveRoutine({ ...routine, exercises: data });
-                  }, "Orden de ejercicios guardado.")
-                }
-                renderItem={({ item: exercise, drag, isActive }) => {
-                  const groupId = exercise.groupId;
-                  return (
-                    <View
-                      style={[
-                        styles.exerciseSummary,
-                        isActive && styles.draggingExercise,
-                      ]}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Mantén para reordenar ${exercise.name}`}
-                        onLongPress={drag}
-                        delayLongPress={180}
-                        style={styles.dragHandle}>
-                        <Text style={styles.dragHandleText}>≡</Text>
-                      </Pressable>
-                      <Pressable
-                        style={styles.exerciseSummaryMain}
-                        onPress={() => openExercise(routine.id, exercise)}>
-                        <Text style={styles.exerciseName}>{exercise.name}</Text>
-                        <Text style={styles.metaText}>
-                          {exercise.targetSets} × {exercise.minReps}–
-                          {exercise.maxReps} · RIR {exercise.targetRir} ·{" "}
-                          {exercise.restSeconds}s
-                        </Text>
-                        {exercise.groupType ? (
-                          <Text style={styles.groupBadgeText}>
-                            {exerciseGroupLabel(
-                              routine.exercises,
-                              exercise,
-                            )?.toLocaleUpperCase("es")}
-                          </Text>
-                        ) : null}
-                      </Pressable>
-                      {groupId ? (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel="Quitar ejercicio del grupo"
-                          onPress={() =>
-                            void clearExerciseGrouping(routine, groupId)
-                          }
-                          style={styles.groupRemoveButton}>
-                          <Text style={styles.groupRemoveText}>×</Text>
-                        </Pressable>
-                      ) : null}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Editar ${exercise.name}`}
-                        onPress={() => openExercise(routine.id, exercise)}>
-                        <Text style={styles.chevron}>›</Text>
-                      </Pressable>
-                    </View>
-                  );
-                }}
-              />
-            ) : (
-              <Text style={styles.emptyRoutineText}>
-                Añade ejercicios y mantenlos presionados para cambiar su orden.
-              </Text>
-            )}
+            <Text style={styles.metaText}>
+              {routine.exercises.length}{" "}
+              {routine.exercises.length === 1 ? "ejercicio" : "ejercicios"}
+            </Text>
             <View style={styles.buttonRow}>
-              <Button
-                title="+ Ejercicio"
-                variant="secondary"
-                small
-                onPress={() => openExerciseLibrary(routine.id)}
-              />
-              <Button
-                title="Superset / circuito"
-                variant="secondary"
-                small
-                onPress={() => openExerciseGrouping(routine)}
-                disabled={routine.exercises.length < 2}
-              />
               <Button
                 title="Iniciar"
                 small
@@ -2502,10 +2532,6 @@ export default function App() {
         </>
       );
     }
-    const focusedIndex = Math.min(
-      focusedExerciseIndex,
-      Math.max(0, active.exercises.length - 1),
-    );
     const exerciseCount = active.exercises.length;
     const contextSummary =
       [
@@ -2627,80 +2653,13 @@ export default function App() {
             </>
           ) : null}
         </Card>
-        {exerciseCount > 0 ? (
-          <>
-            <View style={styles.focusHeader}>
-              <View>
-                <Text style={styles.focusEyebrow}>
-                  EJERCICIO {focusedIndex + 1} DE {exerciseCount}
-                </Text>
-                <Text style={styles.focusProgressText}>Avanza a tu ritmo</Text>
-              </View>
-              <View style={styles.focusNav}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Ejercicio anterior"
-                  disabled={focusedIndex === 0}
-                  onPress={() =>
-                    setFocusedExerciseIndex((index) => Math.max(0, index - 1))
-                  }
-                  style={[
-                    styles.focusNavButton,
-                    focusedIndex === 0 && styles.focusNavDisabled,
-                  ]}>
-                  <Text style={styles.focusNavText}>‹</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Siguiente ejercicio"
-                  disabled={focusedIndex >= exerciseCount - 1}
-                  onPress={() =>
-                    setFocusedExerciseIndex((index) =>
-                      Math.min(exerciseCount - 1, index + 1),
-                    )
-                  }
-                  style={[
-                    styles.focusNavButton,
-                    focusedIndex >= exerciseCount - 1 &&
-                      styles.focusNavDisabled,
-                  ]}>
-                  <Text style={styles.focusNavText}>›</Text>
-                </Pressable>
-              </View>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.exerciseDots}>
-              {active.exercises.map((exercise, index) => (
-                <Pressable
-                  key={exercise.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ir a ${exercise.name}`}
-                  onPress={() => setFocusedExerciseIndex(index)}
-                  style={[
-                    styles.exerciseDot,
-                    index === focusedIndex && styles.exerciseDotSelected,
-                  ]}>
-                  <Text
-                    style={[
-                      styles.exerciseDotText,
-                      index === focusedIndex && styles.exerciseDotTextSelected,
-                    ]}>
-                    {index + 1}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </>
-        ) : (
+        {exerciseCount > 0 ? null : (
           <EmptyState
             title="Sesión libre"
             text="Añade un ejercicio para comenzar a registrar."
           />
         )}
         {active.exercises.map((exercise, exerciseIndex) => {
-          if (exerciseIndex !== focusedIndex) return null;
           const previousExercise = sessions
             .flatMap((session) => session.exercises)
             .find(
@@ -3931,6 +3890,11 @@ export default function App() {
             Una rutina por día. Si asignas el mismo día, se reasignará a esta
             plantilla.
           </Text>
+          {editingRoutineId
+            ? renderRoutineExercises(
+                routines.find((r) => r.id === editingRoutineId) as Routine,
+              )
+            : null}
         </>
       );
     } else if (modal === "exercise" || modal === "freeExercise") {
@@ -4352,12 +4316,12 @@ export default function App() {
               </Pressable>
             </View>
             <Text style={styles.modalTitle}>{title}</Text>
-            <ScrollView
+            <NestableScrollContainer
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               style={styles.modalContent}>
               {content}
-            </ScrollView>
+            </NestableScrollContainer>
             <Button title={saveLabel} onPress={onSave} />
           </View>
         </KeyboardAvoidingView>
