@@ -698,7 +698,7 @@ export default function App() {
   const [libraryMuscleGroup, setLibraryMuscleGroup] = useState("");
   const [libraryEquipment, setLibraryEquipment] = useState("");
   const [libraryInstructions, setLibraryInstructions] = useState("");
-  const [libraryAlternatives, setLibraryAlternatives] = useState("");
+
   const [groupRoutineId, setGroupRoutineId] = useState<string | null>(null);
   const [groupSelectedIds, setGroupSelectedIds] = useState<string[]>([]);
   const [groupType, setGroupType] = useState<"superset" | "circuit">(
@@ -715,6 +715,7 @@ export default function App() {
   const [minReps, setMinReps] = useState("8");
   const [maxReps, setMaxReps] = useState("12");
   const [targetRir, setTargetRir] = useState("2");
+  const [targetWeight, setTargetWeight] = useState("");
   const [restSeconds, setRestSeconds] = useState("90");
   const [measureValues, setMeasureValues] = useState<Record<string, string>>(
     {},
@@ -1169,6 +1170,7 @@ export default function App() {
     setMinReps(String(exercise?.minReps || 8));
     setMaxReps(String(exercise?.maxReps || 12));
     setTargetRir(String(exercise?.targetRir ?? 2));
+    setTargetWeight(exercise?.weight ? String(exercise.weight) : "");
     setRestSeconds(String(exercise?.restSeconds || 90));
     setModal("exercise");
   }
@@ -1210,7 +1212,7 @@ export default function App() {
     setLibraryMuscleGroup(entry?.muscleGroup || "");
     setLibraryEquipment(entry?.equipment || "");
     setLibraryInstructions(entry?.instructions || "");
-    setLibraryAlternatives(entry?.alternatives || "");
+
     setLibraryFormOpen(true);
   }
 
@@ -1242,7 +1244,6 @@ export default function App() {
       muscleGroup: libraryMuscleGroup.trim(),
       equipment: libraryEquipment.trim(),
       instructions: libraryInstructions.trim(),
-      alternatives: libraryAlternatives.trim(),
       isCustom: libraryEditingId
         ? (exerciseLibrary.find((item) => item.id === libraryEditingId)
             ?.isCustom ?? true)
@@ -1335,6 +1336,7 @@ export default function App() {
       minReps: min,
       maxReps: max,
       targetRir: Number(targetRir) || 0,
+      weight: targetWeight.trim() ? Number(targetWeight) : null,
       restSeconds: Math.max(15, Number(restSeconds) || 90),
       groupId: existingExercise?.groupId ?? null,
       groupType: existingExercise?.groupType ?? null,
@@ -2003,6 +2005,7 @@ export default function App() {
       minReps: Number(minReps) || 8,
       maxReps: Number(maxReps) || 12,
       targetRir: Number(targetRir) || 2,
+      weight: targetWeight.trim() ? Number(targetWeight) : null,
       restSeconds: Number(restSeconds) || 90,
     };
     await run(async () => {
@@ -2398,7 +2401,7 @@ export default function App() {
             title="+ Ejercicio"
             variant="secondary"
             small
-            onPress={() => openExerciseLibrary(routine.id)}
+            onPress={() => openExercise(routine.id)}
           />
           <Button
             title="Superset / circuito"
@@ -2847,7 +2850,7 @@ export default function App() {
             setMaxReps("12");
             setTargetRir("2");
             setRestSeconds("90");
-            openExerciseLibrary(null, true);
+            setModal("freeExercise");
           }}
         />
         <Field
@@ -3964,13 +3967,21 @@ export default function App() {
               keyboardType="numeric"
             />
           </View>
-          <Field
-            label="Descanso"
-            value={restSeconds}
-            onChangeText={setRestSeconds}
-            keyboardType="numeric"
-            suffix="segundos"
-          />
+          <View style={styles.formRow}>
+            <Field
+              label="Peso sugerido (opc.)"
+              value={targetWeight}
+              onChangeText={setTargetWeight}
+              keyboardType="decimal-pad"
+            />
+            <Field
+              label="Descanso"
+              value={restSeconds}
+              onChangeText={setRestSeconds}
+              keyboardType="numeric"
+              suffix="segundos"
+            />
+          </View>
         </>
       );
     } else if (modal === "measure") {
@@ -4134,7 +4145,6 @@ export default function App() {
               entry.muscleGroup,
               entry.equipment,
               entry.instructions,
-              entry.alternatives,
             ].some((value) => value.toLocaleLowerCase("es").includes(query))),
       );
       content = (
@@ -4203,13 +4213,6 @@ export default function App() {
                 multiline
                 placeholder="Puntos técnicos que quieras recordar"
               />
-              <Field
-                label="Alternativas"
-                value={libraryAlternatives}
-                onChangeText={setLibraryAlternatives}
-                multiline
-                placeholder="Ej. Remo sentado, remo con mancuerna"
-              />
               <Button
                 title={libraryEditingId ? "Guardar cambios" : "Crear ejercicio"}
                 onPress={() => void persistLibraryEntry()}
@@ -4234,11 +4237,6 @@ export default function App() {
                 {entry.instructions ? (
                   <Text style={styles.libraryDescription}>
                     {entry.instructions}
-                  </Text>
-                ) : null}
-                {entry.alternatives ? (
-                  <Text style={styles.metaText}>
-                    Alternativas: {entry.alternatives}
                   </Text>
                 ) : null}
                 <View style={styles.buttonRow}>
