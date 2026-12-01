@@ -23,7 +23,8 @@
     },
     "plugins": [
       "expo-sharing",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-font"
     ],
     "extra": {
       "eas": {

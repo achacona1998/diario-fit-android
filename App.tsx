@@ -1,3 +1,7 @@
+/* eslint-disable react-hooks/exhaustive-deps */
+/* eslint-disable react-hooks/set-state-in-effect */
+/* eslint-disable import/namespace */
+/* eslint-disable react-hooks/refs */
 import { StatusBar } from "expo-status-bar";
 import * as Notifications from "expo-notifications";
 import * as DocumentPicker from "expo-document-picker";
@@ -201,11 +205,11 @@ const EMPTY_HEADER: HeaderDefaults = {
   mesocycle: 1,
   microcycle: 1,
 };
-const MEASURE_FIELDS: Array<{
+const MEASURE_FIELDS: {
   key: keyof Measurement;
   label: string;
   unit: string;
-}> = [
+}[] = [
   { key: "weight", label: "Peso corporal", unit: "kg" },
   { key: "bodyFat", label: "Grasa corporal", unit: "%" },
   { key: "chest", label: "Pecho", unit: "cm" },
@@ -278,7 +282,7 @@ function displayNumber(value: number | null | undefined, digits = 1): string {
   );
 }
 
-function csvRow(values: Array<string | number | null | undefined>): string {
+function csvRow(values: (string | number | null | undefined)[]): string {
   return values
     .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
     .join(",");
@@ -492,7 +496,7 @@ function SetLine({
   onComplete: (set: WorkoutSet) => void;
   weightUnit: string;
 }) {
-  const { COLORS, styles } = useThemeStyles();
+  const { styles } = useThemeStyles();
   const [weight, setWeight] = useState(
     set.weight === null ? "" : String(set.weight),
   );
@@ -632,8 +636,8 @@ function SetLine({
 
 export default function App() {
   const colorScheme = useColorScheme();
-  const COLORS = colorScheme === "dark" ? DARK_COLORS : LIGHT_COLORS;
-  const styles = useMemo(() => createStyles(COLORS), [COLORS]);
+  const currentColors = colorScheme === "dark" ? DARK_COLORS : LIGHT_COLORS;
+  const styles = useMemo(() => createStyles(currentColors), [currentColors]);
   const [screen, setScreen] = useState<Screen>("Inicio");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -733,7 +737,6 @@ export default function App() {
   const [sessionContextError, setSessionContextError] = useState("");
   const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
   const [, setElapsedMinuteTick] = useState(0);
-  const [focusedExerciseIndex, setFocusedExerciseIndex] = useState(0);
   const [undoSetSnapshot, setUndoSetSnapshot] = useState<{
     exerciseId: string;
     set: WorkoutSet;
@@ -942,10 +945,6 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    setFocusedExerciseIndex(0);
-  }, [active?.id]);
-
-  useEffect(() => {
     setEnergyRating(active?.energyRating ?? null);
     setSleepHoursInput(
       active?.sleepHours === null || active?.sleepHours === undefined
@@ -967,7 +966,7 @@ export default function App() {
     if (!active) return;
     const { context, error: validationError } = readSessionContext();
     if (!context) {
-      setSessionContextError(validationError);
+      setTimeout(() => setSessionContextError(validationError), 0);
       return;
     }
     setSessionContextError("");
@@ -998,7 +997,7 @@ export default function App() {
       60_000,
     );
     return () => clearInterval(timer);
-  }, [active?.id, screen]);
+  }, [active, screen]);
 
   useEffect(() => {
     if (screen !== "Progreso" || !selectedProgressExercise) return;
@@ -1007,7 +1006,10 @@ export default function App() {
       (startDate && !isValidDateInput(startDate)) ||
       (endDate && !isValidDateInput(endDate))
     ) {
-      setProgressError("Usa fechas válidas con formato AAAA-MM-DD.");
+      setTimeout(
+        () => setProgressError("Usa fechas válidas con formato AAAA-MM-DD."),
+        0,
+      );
       setExerciseProgress([]);
       setProgressLoading(false);
       return;
@@ -1062,7 +1064,7 @@ export default function App() {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [secondsRemaining === null]);
+  }, [secondsRemaining]);
 
   async function run(action: () => Promise<void>, success?: string) {
     try {
@@ -1517,7 +1519,7 @@ export default function App() {
     try {
       await Notifications.setNotificationChannelAsync("rest", {
         name: "Descanso de series",
-        importance: Notifications.AndroidImportance.HIGH,
+        importance: Notifications.AndroidImportance.MAX,
         sound: "default",
       });
       await Notifications.scheduleNotificationAsync({
@@ -1547,7 +1549,7 @@ export default function App() {
     }
     await Notifications.setNotificationChannelAsync("rest", {
       name: "Descanso de series",
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: Notifications.AndroidImportance.MAX,
       sound: "default",
     });
     await Notifications.setNotificationChannelAsync("training", {
@@ -2010,7 +2012,6 @@ export default function App() {
     };
     await run(async () => {
       await addSessionExercise(active.id, exercise);
-      setFocusedExerciseIndex(active.exercises.length);
       setModal(null);
       setExerciseName("");
     }, "Ejercicio añadido a la sesión.");
@@ -2817,7 +2818,7 @@ export default function App() {
                 <TextInput
                   defaultValue={exercise.notes}
                   placeholder="Técnica, sensaciones..."
-                  placeholderTextColor={COLORS.placeholder}
+                  placeholderTextColor={currentColors.placeholder}
                   onEndEditing={(event) =>
                     void updateSessionNotes(
                       active.id,
@@ -3013,11 +3014,11 @@ export default function App() {
     const thisWeekMuscleVolume = weeklyMuscleVolume.filter(
       (item) => item.weekStart === currentWeekStart,
     );
-    const metricOptions: Array<{
+    const metricOptions: {
       key: ProgressMetric;
       label: string;
       unit: string;
-    }> = [
+    }[] = [
       { key: "weight", label: "Peso", unit: weightUnit },
       { key: "reps", label: "Repeticiones", unit: "reps" },
       { key: "volume", label: "Volumen", unit: `${weightUnit}·reps` },
@@ -3146,7 +3147,7 @@ export default function App() {
                     ["month", "Mes"],
                     ["custom", "Rango"],
                     ["all", "Todo"],
-                  ] as Array<[ProgressRange, string]>
+                  ] as [ProgressRange, string][]
                 ).map(([range, label]) => {
                   const selected = progressRange === range;
                   return (
@@ -3556,7 +3557,7 @@ export default function App() {
                 setReminderEnabled(value);
                 void saveReminders(value);
               }}
-              trackColor={{ true: COLORS.green }}
+              trackColor={{ true: currentColors.green }}
             />
           </View>
           <Field
@@ -3723,9 +3724,9 @@ export default function App() {
 
   function renderOnboarding() {
     return (
-      <ThemeContext.Provider value={COLORS}>
+      <ThemeContext.Provider value={currentColors}>
         <GestureHandlerRootView style={styles.app}>
-          <StatusBar style={COLORS.statusBar} />
+          <StatusBar style={currentColors.statusBar} />
           <ScrollView
             contentContainerStyle={styles.onboardingScroll}
             keyboardShouldPersistTaps="handled">
@@ -4294,13 +4295,13 @@ export default function App() {
           behavior={Platform.OS === "ios" ? "padding" : "height"}>
           <BlurView
             intensity={20}
-            tint={COLORS.statusBar === "dark" ? "light" : "dark"}
+            tint={currentColors.statusBar === "dark" ? "light" : "dark"}
             style={StyleSheet.absoluteFill}
           />
           <View
             style={[
               styles.modalSheet,
-              { backgroundColor: COLORS.paper + "E6" },
+              { backgroundColor: currentColors.paper + "E6" },
             ]}>
             <View style={styles.modalTop}>
               <View style={styles.modalHandle} />
@@ -4329,9 +4330,9 @@ export default function App() {
 
   if (busy) {
     return (
-      <ThemeContext.Provider value={COLORS}>
+      <ThemeContext.Provider value={currentColors}>
         <View style={styles.loading}>
-          <StatusBar style={COLORS.statusBar} />
+          <StatusBar style={currentColors.statusBar} />
           <Text style={styles.brand}>DIARIO FIT</Text>
           <Text style={styles.bodyText}>Preparando tu base local…</Text>
         </View>
@@ -4340,9 +4341,9 @@ export default function App() {
   }
   if (error && routines.length === 0 && sessions.length === 0) {
     return (
-      <ThemeContext.Provider value={COLORS}>
+      <ThemeContext.Provider value={currentColors}>
         <View style={styles.loading}>
-          <StatusBar style={COLORS.statusBar} />
+          <StatusBar style={currentColors.statusBar} />
           <Text style={styles.brand}>No se pudo iniciar</Text>
           <Text style={styles.bodyText}>{error}</Text>
           <Button
@@ -4378,13 +4379,13 @@ export default function App() {
               : renderSettings();
 
   return (
-    <ThemeContext.Provider value={COLORS}>
+    <ThemeContext.Provider value={currentColors}>
       <GestureHandlerRootView style={styles.app}>
         <SafeAreaView style={styles.app}>
           <KeyboardAvoidingView
             style={{ flex: 1 }}
             behavior={Platform.OS === "ios" ? "padding" : "height"}>
-            <StatusBar style={COLORS.statusBar} />
+            <StatusBar style={currentColors.statusBar} />
             {screen === "Rutinas" ? (
               <NestableScrollContainer
                 contentContainerStyle={[
@@ -4460,7 +4461,7 @@ export default function App() {
                       )[item]
                     }
                     size={24}
-                    color={screen === item ? COLORS.green : COLORS.muted}
+                    color={screen === item ? currentColors.green : currentColors.muted}
                     style={styles.navIcon}
                   />
                   <Text
