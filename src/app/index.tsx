@@ -3,6 +3,8 @@
 /* eslint-disable import/namespace */
 /* eslint-disable react-hooks/refs */
 import { StatusBar } from "expo-status-bar";
+import { Card, SectionTitle, Field, Button } from "../components/ui";
+import { useThemeStyles } from "../hooks/useTheme";
 import * as Notifications from "expo-notifications";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
@@ -10,14 +12,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -30,7 +25,6 @@ import {
   Switch,
   Text,
   TextInput,
-  useColorScheme,
   View,
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -85,7 +79,7 @@ import {
   type WorkoutSet,
   type WeeklyMuscleVolume,
   type WeeklySessionCount,
-} from "./src/database";
+} from "../database";
 
 type Screen =
   | "Inicio"
@@ -113,81 +107,6 @@ type HeaderDefaults = {
   microcycle: number;
 };
 
-const LIGHT_COLORS = {
-  ink: "#0f172a",
-  muted: "#64748b",
-  line: "#e2e8f0",
-  paper: "#f8fafc",
-  white: "#ffffff",
-  green: "#00FF66", // Neon Green
-  darkGreen: "#00cc52",
-  softGreen: "#e6ffe6",
-  lime: "#ccff00",
-  red: "#FF0055", // Neon Red/Pink
-  pale: "#f1f5f9",
-  dangerSurface: "#ffe6ec",
-  dangerBorder: "#ffb3c6",
-  softTrack: "#f1f5f9",
-  textOnDark: "#f8fafc",
-  subtleLine: "#f1f5f9",
-  neutral: "#94a3b8",
-  selectedBorder: "#00FF66",
-  chartBar: "#00F0FF", // Electric Blue
-  handle: "#cbd5e1",
-  surfaceSubtle: "#ffffff",
-  secondaryText: "#475569",
-  inputSurface: "#ffffff",
-  checkboxBorder: "#cbd5e1",
-  workoutSubtle: "#334155",
-  previousSurface: "#f1f5f9",
-  previousText: "#64748b",
-  restButton: "#00cc52",
-  shadow: "#0f172a",
-  fieldLabel: "#475569",
-  chartChangeDown: "#FF0055",
-  statusBar: "dark" as "dark" | "light",
-  placeholder: "#94a3b8",
-  onPrimary: "#000000",
-  onDark: "#ffffff",
-};
-const DARK_COLORS: typeof LIGHT_COLORS = {
-  ink: "#f8fafc",
-  muted: "#94a3b8",
-  line: "#334155",
-  paper: "#0A0A0A", // Deep dark
-  white: "#1A1A1A",
-  green: "#00FF66", // Neon Green
-  darkGreen: "#00cc52",
-  softGreen: "#003314",
-  lime: "#ccff00",
-  red: "#FF0055", // Neon Red/Pink
-  pale: "#0f172a",
-  dangerSurface: "#330011",
-  dangerBorder: "#660022",
-  softTrack: "#1e293b",
-  textOnDark: "#f8fafc",
-  subtleLine: "#1e293b",
-  neutral: "#64748b",
-  selectedBorder: "#00FF66",
-  chartBar: "#00F0FF", // Electric Blue
-  handle: "#475569",
-  surfaceSubtle: "#111827",
-  secondaryText: "#94a3b8",
-  inputSurface: "#1e293b",
-  checkboxBorder: "#475569",
-  workoutSubtle: "#94a3b8",
-  previousSurface: "#0f172a",
-  previousText: "#64748b",
-  restButton: "#00cc52",
-  shadow: "#000000",
-  fieldLabel: "#cbd5e1",
-  chartChangeDown: "#FF0055",
-  statusBar: "light",
-  placeholder: "#64748b",
-  onPrimary: "#000000",
-  onDark: "#ffffff",
-};
-const ThemeContext = createContext(LIGHT_COLORS);
 const WEEKDAYS = [
   { index: 1, title: "Lunes", short: "Lun" },
   { index: 2, title: "Martes", short: "Mar" },
@@ -356,129 +275,6 @@ function exerciseGroupLabel(
   return `${exercise.groupType === "superset" ? "Superset" : "Circuito"} ${groupNumber}`;
 }
 
-function useThemeStyles() {
-  const COLORS = useContext(ThemeContext);
-  const styles = useMemo(() => createStyles(COLORS), [COLORS]);
-  return { COLORS, styles };
-}
-
-function Card({
-  children,
-  style,
-}: {
-  children: React.ReactNode;
-  style?: object;
-}) {
-  const { styles } = useThemeStyles();
-  return <View style={[styles.card, style]}>{children}</View>;
-}
-
-function SectionTitle({
-  title,
-  action,
-  onAction,
-}: {
-  title: string;
-  action?: string;
-  onAction?: () => void;
-}) {
-  const { styles } = useThemeStyles();
-  return (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {action && onAction ? (
-        <Pressable onPress={onAction}>
-          <Text style={styles.actionText}>{action}</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-function Button({
-  title,
-  onPress,
-  variant = "primary",
-  small = false,
-  disabled = false,
-}: {
-  title: string;
-  onPress: () => void;
-  variant?: "primary" | "secondary" | "danger";
-  small?: boolean;
-  disabled?: boolean;
-}) {
-  const { styles } = useThemeStyles();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[
-        styles.button,
-        variant === "secondary" && styles.buttonSecondary,
-        variant === "danger" && styles.buttonDanger,
-        small && styles.buttonSmall,
-        disabled && styles.buttonDisabled,
-      ]}>
-      <Text
-        style={[
-          styles.buttonText,
-          variant === "secondary" && styles.buttonSecondaryText,
-          variant === "danger" && styles.buttonDangerText,
-        ]}>
-        {title}
-      </Text>
-    </Pressable>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  keyboardType = "default",
-  multiline = false,
-  suffix,
-  onBlur,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (text: string) => void;
-  placeholder?: string;
-  keyboardType?: "default" | "numeric" | "decimal-pad";
-  multiline?: boolean;
-  suffix?: string;
-  onBlur?: () => void;
-}) {
-  const { COLORS, styles } = useThemeStyles();
-  return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={styles.inputRow}>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          accessibilityLabel={label}
-          placeholder={placeholder}
-          placeholderTextColor={COLORS.placeholder}
-          keyboardType={keyboardType}
-          multiline={multiline}
-          onBlur={onBlur}
-          style={[
-            styles.input,
-            multiline && styles.textArea,
-            suffix && styles.inputWithSuffix,
-          ]}
-        />
-        {suffix ? <Text style={styles.inputSuffix}>{suffix}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
 function SetLine({
   set,
   previousSet,
@@ -635,9 +431,7 @@ function SetLine({
 }
 
 export default function App() {
-  const colorScheme = useColorScheme();
-  const currentColors = colorScheme === "dark" ? DARK_COLORS : LIGHT_COLORS;
-  const styles = useMemo(() => createStyles(currentColors), [currentColors]);
+  const { COLORS: currentColors, styles } = useThemeStyles();
   const [screen, setScreen] = useState<Screen>("Inicio");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -3724,120 +3518,116 @@ export default function App() {
 
   function renderOnboarding() {
     return (
-      <ThemeContext.Provider value={currentColors}>
-        <GestureHandlerRootView style={styles.app}>
-          <StatusBar style={currentColors.statusBar} />
-          <ScrollView
-            contentContainerStyle={styles.onboardingScroll}
-            keyboardShouldPersistTaps="handled">
-            <View style={styles.welcomeMark}>
-              <Text style={styles.welcomeMarkText}>DF</Text>
+      <GestureHandlerRootView style={styles.app}>
+        <StatusBar style={currentColors.statusBar} />
+        <ScrollView
+          contentContainerStyle={styles.onboardingScroll}
+          keyboardShouldPersistTaps="handled">
+          <View style={styles.welcomeMark}>
+            <Text style={styles.welcomeMarkText}>DF</Text>
+          </View>
+          <Text style={styles.eyebrow}>BIENVENIDO A DIARIO FIT</Text>
+          <Text style={styles.welcomeTitle}>
+            Tu entrenamiento,{`\n`}a tu manera.
+          </Text>
+          <Text style={styles.welcomeDescription}>
+            Personalicemos tu diario. Lo opcional lo puedes completar después;
+            tus datos se quedan en este dispositivo.
+          </Text>
+          <Card style={styles.onboardingCard}>
+            <Field
+              label="¿Cómo te llamamos? *"
+              value={onboardingName}
+              onChangeText={setOnboardingName}
+              placeholder="Tu nombre"
+            />
+            <Text style={[styles.fieldLabel, styles.daysLabel]}>Unidades</Text>
+            <View style={styles.unitSelector}>
+              {(["metric", "imperial"] as const).map((system) => {
+                const selected = onboardingSystem === system;
+                return (
+                  <Pressable
+                    key={system}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => setOnboardingSystem(system)}
+                    style={[
+                      styles.unitOption,
+                      selected && styles.unitOptionSelected,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.unitOptionTitle,
+                        selected && styles.unitOptionTitleSelected,
+                      ]}>
+                      {system === "metric" ? "Métricas" : "Imperiales"}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.unitOptionSubtitle,
+                        selected && styles.unitOptionTitleSelected,
+                      ]}>
+                      {system === "metric" ? "kg · cm" : "lb · in"}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
-            <Text style={styles.eyebrow}>BIENVENIDO A DIARIO FIT</Text>
-            <Text style={styles.welcomeTitle}>
-              Tu entrenamiento,{`\n`}a tu manera.
+            <Field
+              label={`Peso actual · opcional (${onboardingSystem === "imperial" ? "lb" : "kg"})`}
+              value={onboardingWeight}
+              onChangeText={setOnboardingWeight}
+              keyboardType="decimal-pad"
+              placeholder="—"
+            />
+            <Text style={[styles.fieldLabel, styles.daysLabel]}>
+              ¿Qué días sueles entrenar? · opcional
             </Text>
-            <Text style={styles.welcomeDescription}>
-              Personalicemos tu diario. Lo opcional lo puedes completar después;
-              tus datos se quedan en este dispositivo.
-            </Text>
-            <Card style={styles.onboardingCard}>
-              <Field
-                label="¿Cómo te llamamos? *"
-                value={onboardingName}
-                onChangeText={setOnboardingName}
-                placeholder="Tu nombre"
-              />
-              <Text style={[styles.fieldLabel, styles.daysLabel]}>
-                Unidades
-              </Text>
-              <View style={styles.unitSelector}>
-                {(["metric", "imperial"] as const).map((system) => {
-                  const selected = onboardingSystem === system;
-                  return (
-                    <Pressable
-                      key={system}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => setOnboardingSystem(system)}
+            <View style={styles.dayChips}>
+              {WEEKDAYS.map((day) => {
+                const selected = onboardingDays.includes(day.index);
+                return (
+                  <Pressable
+                    key={day.index}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() =>
+                      setOnboardingDays((days) =>
+                        selected
+                          ? days.filter((value) => value !== day.index)
+                          : [...days, day.index],
+                      )
+                    }
+                    style={[
+                      styles.dayChip,
+                      selected && styles.dayChipSelected,
+                    ]}>
+                    <Text
                       style={[
-                        styles.unitOption,
-                        selected && styles.unitOptionSelected,
+                        styles.dayChipText,
+                        selected && styles.dayChipTextSelected,
                       ]}>
-                      <Text
-                        style={[
-                          styles.unitOptionTitle,
-                          selected && styles.unitOptionTitleSelected,
-                        ]}>
-                        {system === "metric" ? "Métricas" : "Imperiales"}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.unitOptionSubtitle,
-                          selected && styles.unitOptionTitleSelected,
-                        ]}>
-                        {system === "metric" ? "kg · cm" : "lb · in"}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Field
-                label={`Peso actual · opcional (${onboardingSystem === "imperial" ? "lb" : "kg"})`}
-                value={onboardingWeight}
-                onChangeText={setOnboardingWeight}
-                keyboardType="decimal-pad"
-                placeholder="—"
-              />
-              <Text style={[styles.fieldLabel, styles.daysLabel]}>
-                ¿Qué días sueles entrenar? · opcional
-              </Text>
-              <View style={styles.dayChips}>
-                {WEEKDAYS.map((day) => {
-                  const selected = onboardingDays.includes(day.index);
-                  return (
-                    <Pressable
-                      key={day.index}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() =>
-                        setOnboardingDays((days) =>
-                          selected
-                            ? days.filter((value) => value !== day.index)
-                            : [...days, day.index],
-                        )
-                      }
-                      style={[
-                        styles.dayChip,
-                        selected && styles.dayChipSelected,
-                      ]}>
-                      <Text
-                        style={[
-                          styles.dayChipText,
-                          selected && styles.dayChipTextSelected,
-                        ]}>
-                        {day.short}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Text style={styles.helperText}>
-                Podrás completar tus medidas y rutinas más tarde.
-              </Text>
-              <Button
-                title={onboardingSaving ? "Guardando…" : "Empezar mi diario →"}
-                disabled={onboardingSaving || !onboardingName.trim()}
-                onPress={() => void completeOnboarding()}
-              />
-            </Card>
-            <Text style={styles.privacyNote}>
-              🔒 Sin cuenta, sin nube. Tu información de entrenamiento permanece
-              en tu teléfono.
+                      {day.short}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={styles.helperText}>
+              Podrás completar tus medidas y rutinas más tarde.
             </Text>
-          </ScrollView>
-        </GestureHandlerRootView>
-      </ThemeContext.Provider>
+            <Button
+              title={onboardingSaving ? "Guardando…" : "Empezar mi diario →"}
+              disabled={onboardingSaving || !onboardingName.trim()}
+              onPress={() => void completeOnboarding()}
+            />
+          </Card>
+          <Text style={styles.privacyNote}>
+            🔒 Sin cuenta, sin nube. Tu información de entrenamiento permanece
+            en tu teléfono.
+          </Text>
+        </ScrollView>
+      </GestureHandlerRootView>
     );
   }
 
@@ -4330,36 +4120,32 @@ export default function App() {
 
   if (busy) {
     return (
-      <ThemeContext.Provider value={currentColors}>
-        <View style={styles.loading}>
-          <StatusBar style={currentColors.statusBar} />
-          <Text style={styles.brand}>DIARIO FIT</Text>
-          <Text style={styles.bodyText}>Preparando tu base local…</Text>
-        </View>
-      </ThemeContext.Provider>
+      <View style={styles.loading}>
+        <StatusBar style={currentColors.statusBar} />
+        <Text style={styles.brand}>DIARIO FIT</Text>
+        <Text style={styles.bodyText}>Preparando tu base local…</Text>
+      </View>
     );
   }
   if (error && routines.length === 0 && sessions.length === 0) {
     return (
-      <ThemeContext.Provider value={currentColors}>
-        <View style={styles.loading}>
-          <StatusBar style={currentColors.statusBar} />
-          <Text style={styles.brand}>No se pudo iniciar</Text>
-          <Text style={styles.bodyText}>{error}</Text>
-          <Button
-            title="Reintentar"
-            onPress={() => {
-              setBusy(true);
-              setError("");
-              refresh()
-                .catch((caught: unknown) =>
-                  setError(caught instanceof Error ? caught.message : "Error"),
-                )
-                .finally(() => setBusy(false));
-            }}
-          />
-        </View>
-      </ThemeContext.Provider>
+      <View style={styles.loading}>
+        <StatusBar style={currentColors.statusBar} />
+        <Text style={styles.brand}>No se pudo iniciar</Text>
+        <Text style={styles.bodyText}>{error}</Text>
+        <Button
+          title="Reintentar"
+          onPress={() => {
+            setBusy(true);
+            setError("");
+            refresh()
+              .catch((caught: unknown) =>
+                setError(caught instanceof Error ? caught.message : "Error"),
+              )
+              .finally(() => setBusy(false));
+          }}
+        />
+      </View>
     );
   }
 
@@ -4379,122 +4165,122 @@ export default function App() {
               : renderSettings();
 
   return (
-    <ThemeContext.Provider value={currentColors}>
-      <GestureHandlerRootView style={styles.app}>
-        <SafeAreaView style={styles.app}>
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === "ios" ? "padding" : "height"}>
-            <StatusBar style={currentColors.statusBar} />
-            {screen === "Rutinas" ? (
-              <NestableScrollContainer
-                contentContainerStyle={[
-                  styles.scrollContent,
-                  secondsRemaining !== null && styles.scrollContentWithTimer,
-                ]}
-                keyboardShouldPersistTaps="handled">
-                {content}
-                {error ? <Text style={styles.errorText}>{error}</Text> : null}
-              </NestableScrollContainer>
-            ) : (
-              <ScrollView
-                contentContainerStyle={[
-                  styles.scrollContent,
-                  secondsRemaining !== null && styles.scrollContentWithTimer,
-                ]}
-                keyboardShouldPersistTaps="handled">
-                {content}
-                {error ? <Text style={styles.errorText}>{error}</Text> : null}
-              </ScrollView>
-            )}
-            {secondsRemaining !== null ? (
-              <View style={styles.restDock}>
-                <View style={styles.restDockCopy}>
-                  <Text style={styles.restDockLabel}>DESCANSO</Text>
-                  <Text style={styles.restDockTimer}>
-                    {Math.floor(secondsRemaining / 60)}:
-                    {String(secondsRemaining % 60).padStart(2, "0")}
-                  </Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Añadir 30 segundos de descanso"
-                  style={styles.restDockButton}
-                  onPress={() =>
-                    setSecondsRemaining((value) => (value || 0) + 30)
-                  }>
-                  <Text style={styles.restDockButtonText}>+30s</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Saltar descanso"
-                  style={styles.restDockSkip}
-                  onPress={() => setSecondsRemaining(null)}>
-                  <Text style={styles.restDockSkipText}>Saltar</Text>
-                </Pressable>
+    <GestureHandlerRootView style={styles.app}>
+      <SafeAreaView style={styles.app}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}>
+          <StatusBar style={currentColors.statusBar} />
+          {screen === "Rutinas" ? (
+            <NestableScrollContainer
+              contentContainerStyle={[
+                styles.scrollContent,
+                secondsRemaining !== null && styles.scrollContentWithTimer,
+              ]}
+              keyboardShouldPersistTaps="handled">
+              {content}
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            </NestableScrollContainer>
+          ) : (
+            <ScrollView
+              contentContainerStyle={[
+                styles.scrollContent,
+                secondsRemaining !== null && styles.scrollContentWithTimer,
+              ]}
+              keyboardShouldPersistTaps="handled">
+              {content}
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            </ScrollView>
+          )}
+          {secondsRemaining !== null ? (
+            <View style={styles.restDock}>
+              <View style={styles.restDockCopy}>
+                <Text style={styles.restDockLabel}>DESCANSO</Text>
+                <Text style={styles.restDockTimer}>
+                  {Math.floor(secondsRemaining / 60)}:
+                  {String(secondsRemaining % 60).padStart(2, "0")}
+                </Text>
               </View>
-            ) : null}
-            <View style={styles.bottomNav}>
-              {(
-                [
-                  "Inicio",
-                  "Rutinas",
-                  "Entrenar",
-                  "Sesiones",
-                  "Progreso",
-                ] as Screen[]
-              ).map((item) => (
-                <Pressable
-                  key={item}
-                  onPress={() => setScreen(item)}
-                  style={styles.navItem}>
-                  <Ionicons
-                    name={
-                      (
-                        {
-                          Inicio: "home",
-                          Rutinas: "list",
-                          Entrenar: "add-circle",
-                          Sesiones: "time",
-                          Progreso: "trending-up",
-                        } as Record<string, any>
-                      )[item]
-                    }
-                    size={24}
-                    color={screen === item ? currentColors.green : currentColors.muted}
-                    style={styles.navIcon}
-                  />
-                  <Text
-                    style={[
-                      styles.navLabel,
-                      screen === item && styles.navSelected,
-                    ]}>
-                    {item}
-                  </Text>
-                </Pressable>
-              ))}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Añadir 30 segundos de descanso"
+                style={styles.restDockButton}
+                onPress={() =>
+                  setSecondsRemaining((value) => (value || 0) + 30)
+                }>
+                <Text style={styles.restDockButtonText}>+30s</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Saltar descanso"
+                style={styles.restDockSkip}
+                onPress={() => setSecondsRemaining(null)}>
+                <Text style={styles.restDockSkipText}>Saltar</Text>
+              </Pressable>
             </View>
-            {toast ? (
-              <View
-                style={[
-                  styles.toast,
-                  secondsRemaining !== null && styles.toastAboveTimer,
-                ]}>
-                <Text style={styles.toastText}>{toast}</Text>
-                {undoSetSnapshot ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => void undoSetRemoval()}>
-                    <Text style={styles.undoActionText}>Deshacer</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : null}
-            {renderModal()}
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </GestureHandlerRootView>
-    </ThemeContext.Provider>
+          ) : null}
+          <View style={styles.bottomNav}>
+            {(
+              [
+                "Inicio",
+                "Rutinas",
+                "Entrenar",
+                "Sesiones",
+                "Progreso",
+              ] as Screen[]
+            ).map((item) => (
+              <Pressable
+                key={item}
+                onPress={() => setScreen(item)}
+                style={styles.navItem}>
+                <Ionicons
+                  name={
+                    (
+                      {
+                        Inicio: "home",
+                        Rutinas: "list",
+                        Entrenar: "add-circle",
+                        Sesiones: "time",
+                        Progreso: "trending-up",
+                      } as Record<string, any>
+                    )[item]
+                  }
+                  size={24}
+                  color={
+                    screen === item ? currentColors.green : currentColors.muted
+                  }
+                  style={styles.navIcon}
+                />
+                <Text
+                  style={[
+                    styles.navLabel,
+                    screen === item && styles.navSelected,
+                  ]}>
+                  {item}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          {toast ? (
+            <View
+              style={[
+                styles.toast,
+                secondsRemaining !== null && styles.toastAboveTimer,
+              ]}>
+              <Text style={styles.toastText}>{toast}</Text>
+              {undoSetSnapshot ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void undoSetRemoval()}>
+                  <Text style={styles.undoActionText}>Deshacer</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+          {renderModal()}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 
@@ -4582,1068 +4368,4 @@ function EmptyState({ title, text }: { title: string; text: string }) {
       <Text style={styles.bodyText}>{text}</Text>
     </View>
   );
-}
-
-function createStyles(COLORS: typeof LIGHT_COLORS) {
-  return StyleSheet.create({
-    app: {
-      flex: 1,
-      backgroundColor: COLORS.paper,
-      paddingTop: Platform.OS === "android" ? 7 : 0,
-    },
-    scrollContent: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 22 },
-    scrollContentWithTimer: { paddingBottom: 108 },
-    pageHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginBottom: 20,
-    },
-    eyebrow: {
-      color: COLORS.green,
-      fontSize: 10,
-      letterSpacing: 1.4,
-      fontWeight: "800",
-      marginBottom: 7,
-    },
-    pageTitle: {
-      color: COLORS.ink,
-      fontSize: 28,
-      fontWeight: "800",
-      letterSpacing: -0.8,
-    },
-    pageSubtitle: {
-      color: COLORS.muted,
-      fontSize: 12,
-      marginTop: 5,
-      maxWidth: 280,
-      lineHeight: 18,
-    },
-    settingsButton: {
-      width: 40,
-      height: 40,
-      backgroundColor: COLORS.white,
-      borderWidth: 1,
-      borderColor: COLORS.line,
-      borderRadius: 13,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    settingsButtonText: { color: COLORS.green, fontSize: 19 },
-    card: {
-      backgroundColor: COLORS.white,
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      borderRadius: 15,
-      padding: 16,
-      marginBottom: 12,
-    },
-    cardKicker: {
-      color: COLORS.green,
-      fontSize: 9,
-      letterSpacing: 1.3,
-      fontWeight: "800",
-      marginBottom: 8,
-    },
-    todayCard: {
-      backgroundColor: COLORS.darkGreen,
-      borderColor: COLORS.darkGreen,
-      padding: 19,
-      marginBottom: 20,
-    },
-    cardTitle: {
-      color: COLORS.ink,
-      fontSize: 16,
-      fontWeight: "800",
-      marginBottom: 5,
-    },
-    bodyText: {
-      color: COLORS.muted,
-      fontSize: 12,
-      lineHeight: 18,
-      marginBottom: 13,
-    },
-    metaText: {
-      color: COLORS.muted,
-      fontSize: 10,
-      lineHeight: 15,
-      marginTop: 3,
-    },
-    sectionHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginTop: 9,
-      marginBottom: 11,
-    },
-    sectionTitle: { color: COLORS.ink, fontWeight: "800", fontSize: 15 },
-    actionText: { color: COLORS.green, fontWeight: "700", fontSize: 11 },
-    button: {
-      minHeight: 43,
-      borderRadius: 9,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      backgroundColor: COLORS.green,
-      marginVertical: 4,
-    },
-    buttonSecondary: {
-      backgroundColor: COLORS.white,
-      borderWidth: 1,
-      borderColor: COLORS.line,
-    },
-    buttonDanger: {
-      backgroundColor: COLORS.dangerSurface,
-      borderWidth: 1,
-      borderColor: COLORS.dangerBorder,
-    },
-    buttonDisabled: { opacity: 0.45 },
-    buttonText: { color: COLORS.onPrimary, fontSize: 12, fontWeight: "800" },
-    buttonSecondaryText: { color: COLORS.ink },
-    buttonDangerText: { color: COLORS.red },
-    buttonSmall: {
-      minHeight: 34,
-      paddingVertical: 7,
-      paddingHorizontal: 10,
-      marginRight: 7,
-    },
-    buttonRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      flexWrap: "wrap",
-      marginTop: 7,
-    },
-    statsGrid: { flexDirection: "row", gap: 10, marginBottom: 8 },
-    statCard: { flex: 1, marginBottom: 10, paddingVertical: 14 },
-    statLabel: {
-      color: COLORS.muted,
-      fontSize: 9,
-      fontWeight: "700",
-      letterSpacing: 0.3,
-    },
-    statValue: {
-      color: COLORS.ink,
-      fontSize: 24,
-      fontWeight: "800",
-      marginTop: 5,
-    },
-    statTarget: { color: COLORS.muted, fontSize: 14, fontWeight: "600" },
-    statFoot: { color: COLORS.muted, fontSize: 9, marginTop: 3 },
-    goalTrack: {
-      height: 5,
-      borderRadius: 5,
-      backgroundColor: COLORS.softTrack,
-      overflow: "hidden",
-      marginTop: 9,
-    },
-    goalFill: {
-      height: "100%",
-      borderRadius: 5,
-      backgroundColor: COLORS.green,
-    },
-    todayCardTitle: { color: COLORS.onDark },
-    todayCardBody: { color: COLORS.textOnDark },
-    todayCardKicker: { color: COLORS.lime },
-    suggestionText: {
-      color: COLORS.green,
-      fontSize: 10,
-      fontWeight: "700",
-      marginTop: 6,
-      lineHeight: 15,
-    },
-    scheduleRow: {
-      minHeight: 39,
-      flexDirection: "row",
-      alignItems: "center",
-      borderBottomColor: COLORS.subtleLine,
-      borderBottomWidth: 1,
-    },
-    scheduleDay: {
-      width: 39,
-      color: COLORS.ink,
-      fontWeight: "700",
-      fontSize: 11,
-    },
-    scheduleRoutine: { color: COLORS.ink, fontSize: 11, flex: 1 },
-    scheduleRest: { color: COLORS.muted, fontSize: 11, flex: 1 },
-    scheduleMark: { color: COLORS.green, fontSize: 8 },
-    scheduleDash: { color: COLORS.neutral, fontSize: 11 },
-    metricInline: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      flexWrap: "wrap",
-      gap: 10,
-    },
-    chartHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    chartMainValue: {
-      color: COLORS.ink,
-      fontSize: 23,
-      fontWeight: "800",
-      marginTop: 3,
-    },
-    chartChange: {
-      color: COLORS.green,
-      backgroundColor: COLORS.softGreen,
-      borderRadius: 10,
-      overflow: "hidden",
-      paddingHorizontal: 9,
-      paddingVertical: 6,
-      fontSize: 10,
-      fontWeight: "800",
-    },
-    chartChangeDown: { color: COLORS.chartChangeDown },
-    progressChangeDown: {
-      color: COLORS.red,
-      backgroundColor: COLORS.dangerSurface,
-    },
-    progressSummary: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 8,
-      marginTop: 6,
-      marginBottom: 8,
-    },
-    progressChips: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 6,
-      marginBottom: 12,
-    },
-    progressChipScroll: { flexDirection: "row", gap: 6, paddingBottom: 6 },
-    progressChip: {
-      borderWidth: 1,
-      borderColor: COLORS.line,
-      backgroundColor: COLORS.white,
-      borderRadius: 9,
-      paddingVertical: 8,
-      paddingHorizontal: 11,
-    },
-    progressChipSelected: {
-      backgroundColor: COLORS.softGreen,
-      borderColor: COLORS.selectedBorder,
-    },
-    progressChipText: { color: COLORS.muted, fontSize: 9, fontWeight: "700" },
-    progressChipTextSelected: { color: COLORS.green },
-    progressChart: {
-      height: 118,
-      flexDirection: "row",
-      alignItems: "flex-end",
-      gap: 5,
-      marginTop: 6,
-      paddingHorizontal: 3,
-    },
-    progressChartColumn: {
-      width: 62,
-      height: "100%",
-      alignItems: "center",
-      justifyContent: "flex-end",
-    },
-    progressChartValue: { color: COLORS.muted, fontSize: 8, marginBottom: 4 },
-    progressChartTrack: {
-      height: 76,
-      width: "100%",
-      alignItems: "center",
-      justifyContent: "flex-end",
-    },
-    progressChartBar: {
-      width: 27,
-      minHeight: 12,
-      borderTopLeftRadius: 6,
-      borderTopRightRadius: 6,
-      backgroundColor: COLORS.chartBar,
-    },
-    progressChartBarCurrent: { backgroundColor: COLORS.green },
-    progressChartDate: { color: COLORS.muted, fontSize: 8, marginTop: 5 },
-    weightChart: {
-      height: 105,
-      flexDirection: "row",
-      alignItems: "flex-end",
-      justifyContent: "space-around",
-      gap: 8,
-      marginTop: 14,
-    },
-    weightChartColumn: {
-      flex: 1,
-      height: "100%",
-      alignItems: "center",
-      justifyContent: "flex-end",
-    },
-    weightChartValue: { color: COLORS.muted, fontSize: 8, marginBottom: 4 },
-    weightChartTrack: {
-      height: 64,
-      width: "100%",
-      alignItems: "center",
-      justifyContent: "flex-end",
-    },
-    weightChartBar: {
-      width: "54%",
-      minHeight: 12,
-      borderTopLeftRadius: 5,
-      borderTopRightRadius: 5,
-      backgroundColor: COLORS.chartBar,
-    },
-    weightChartBarCurrent: { backgroundColor: COLORS.green },
-    weightChartDate: { color: COLORS.muted, fontSize: 8, marginTop: 5 },
-    chartCaption: { color: COLORS.muted, fontSize: 9, marginTop: 9 },
-    analyticsMainValue: {
-      color: COLORS.ink,
-      fontSize: 20,
-      fontWeight: "800",
-      marginTop: 8,
-      marginBottom: 3,
-    },
-    analyticsWeekRow: {
-      minHeight: 40,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 8,
-      borderBottomWidth: 1,
-      borderBottomColor: COLORS.subtleLine,
-      paddingVertical: 6,
-    },
-    analyticsWeekCount: {
-      color: COLORS.green,
-      fontSize: 10,
-      fontWeight: "800",
-      textAlign: "right",
-    },
-    routineCard: { paddingVertical: 17 },
-    cardTopRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "flex-start",
-      gap: 10,
-    },
-    exerciseSummary: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 5,
-      paddingVertical: 8,
-      borderTopColor: COLORS.subtleLine,
-      borderTopWidth: 1,
-    },
-    exerciseSummaryMain: { flex: 1, paddingVertical: 6 },
-    draggingExercise: {
-      backgroundColor: COLORS.softGreen,
-      borderRadius: 9,
-      paddingHorizontal: 6,
-    },
-    dragHandle: {
-      width: 30,
-      height: 40,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    dragHandleText: { color: COLORS.handle, fontSize: 21, fontWeight: "700" },
-    groupBadgeText: {
-      color: COLORS.green,
-      fontSize: 8,
-      letterSpacing: 0.6,
-      fontWeight: "900",
-      marginTop: 4,
-    },
-    groupRemoveButton: {
-      width: 25,
-      height: 30,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: COLORS.dangerSurface,
-      borderRadius: 7,
-    },
-    groupRemoveText: { color: COLORS.red, fontSize: 16, fontWeight: "700" },
-    emptyRoutineText: {
-      color: COLORS.muted,
-      fontSize: 10,
-      lineHeight: 16,
-      paddingVertical: 12,
-    },
-    exerciseName: { color: COLORS.ink, fontSize: 12, fontWeight: "700" },
-    chevron: { color: COLORS.muted, fontSize: 22 },
-    exerciseCard: { padding: 14 },
-    setEntry: {
-      backgroundColor: COLORS.surfaceSubtle,
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      borderRadius: 12,
-      padding: 10,
-      marginTop: 9,
-    },
-    setEntryHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      minHeight: 34,
-      marginBottom: 8,
-    },
-    setBadge: {
-      width: 25,
-      height: 25,
-      alignItems: "center",
-      justifyContent: "center",
-      borderRadius: 9,
-      backgroundColor: COLORS.softGreen,
-    },
-    setBadgeText: { color: COLORS.green, fontSize: 11, fontWeight: "900" },
-    setEntryTitle: {
-      color: COLORS.ink,
-      fontSize: 12,
-      fontWeight: "800",
-      marginLeft: 8,
-      flex: 1,
-    },
-    copySetButton: { paddingHorizontal: 7, paddingVertical: 7, marginRight: 4 },
-    copySetText: { color: COLORS.green, fontSize: 9, fontWeight: "800" },
-    setFields: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
-    setField: { flex: 1, minWidth: 0 },
-    setFieldLabel: {
-      color: COLORS.muted,
-      fontSize: 8,
-      fontWeight: "800",
-      marginBottom: 4,
-      textAlign: "center",
-    },
-    setInput: {
-      height: 48,
-      minWidth: 0,
-      backgroundColor: COLORS.white,
-      borderWidth: 1,
-      borderColor: COLORS.line,
-      borderRadius: 9,
-      paddingHorizontal: 3,
-      textAlign: "center",
-      fontSize: 16,
-      fontWeight: "700",
-      color: COLORS.ink,
-    },
-    checkButton: {
-      width: 45,
-      height: 48,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: COLORS.green,
-      borderRadius: 10,
-    },
-    checkText: { color: COLORS.onPrimary, fontSize: 19, fontWeight: "800" },
-    removeSetButton: {
-      width: 29,
-      height: 34,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    removeSetText: { color: COLORS.red, fontSize: 22, fontWeight: "500" },
-    field: { marginTop: 10, marginBottom: 4, flex: 1 },
-    fieldLabel: {
-      color: COLORS.fieldLabel,
-      fontSize: 10,
-      fontWeight: "800",
-      marginBottom: 6,
-    },
-    inputRow: { flexDirection: "row", alignItems: "center" },
-    input: {
-      minHeight: 43,
-      flex: 1,
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      borderRadius: 8,
-      backgroundColor: COLORS.white,
-      color: COLORS.ink,
-      fontSize: 12,
-      paddingHorizontal: 11,
-      paddingVertical: 9,
-    },
-    inputWithSuffix: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
-    inputSuffix: {
-      backgroundColor: COLORS.inputSurface,
-      minHeight: 43,
-      textAlignVertical: "center",
-      paddingHorizontal: 9,
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      borderLeftWidth: 0,
-      borderTopRightRadius: 8,
-      borderBottomRightRadius: 8,
-      overflow: "hidden",
-      color: COLORS.muted,
-      fontSize: 10,
-    },
-    textArea: { minHeight: 70, textAlignVertical: "top" },
-    formRow: { flexDirection: "row", gap: 10 },
-    dayChips: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 7,
-      marginVertical: 10,
-    },
-    dayChip: {
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      backgroundColor: COLORS.white,
-      borderRadius: 9,
-      paddingVertical: 9,
-      paddingHorizontal: 11,
-      minWidth: 45,
-      alignItems: "center",
-    },
-    dayChipSelected: {
-      backgroundColor: COLORS.softGreen,
-      borderColor: COLORS.selectedBorder,
-    },
-    dayChipText: { color: COLORS.muted, fontSize: 10, fontWeight: "700" },
-    dayChipTextSelected: { color: COLORS.green },
-    helperText: {
-      color: COLORS.muted,
-      fontSize: 10,
-      lineHeight: 16,
-      marginBottom: 6,
-    },
-    groupTypeSelector: {
-      flexDirection: "row",
-      gap: 8,
-      marginTop: 6,
-      marginBottom: 14,
-    },
-    groupTypeOption: {
-      flex: 1,
-      backgroundColor: COLORS.white,
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      borderRadius: 10,
-      padding: 10,
-    },
-    groupTypeOptionSelected: {
-      backgroundColor: COLORS.softGreen,
-      borderColor: COLORS.selectedBorder,
-    },
-    groupTypeTitle: { color: COLORS.ink, fontSize: 11, fontWeight: "800" },
-    groupTypeTitleSelected: { color: COLORS.green },
-    groupTypeDescription: {
-      color: COLORS.muted,
-      fontSize: 8,
-      lineHeight: 12,
-      marginTop: 4,
-    },
-    groupExerciseOption: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 9,
-      backgroundColor: COLORS.white,
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      borderRadius: 10,
-      padding: 10,
-      marginTop: 7,
-    },
-    groupExerciseOptionSelected: {
-      backgroundColor: COLORS.softGreen,
-      borderColor: COLORS.selectedBorder,
-    },
-    groupCheckbox: {
-      width: 21,
-      height: 21,
-      alignItems: "center",
-      justifyContent: "center",
-      borderWidth: 1,
-      borderColor: COLORS.checkboxBorder,
-      borderRadius: 7,
-    },
-    groupCheckboxSelected: {
-      backgroundColor: COLORS.green,
-      borderColor: COLORS.green,
-    },
-    groupCheckboxMark: {
-      color: COLORS.onPrimary,
-      fontSize: 12,
-      fontWeight: "900",
-    },
-    groupExerciseName: {
-      flex: 1,
-      color: COLORS.ink,
-      fontSize: 11,
-      fontWeight: "700",
-    },
-    libraryEntry: { padding: 13 },
-    libraryForm: { borderColor: COLORS.selectedBorder, borderWidth: 1 },
-    libraryDescription: {
-      color: COLORS.secondaryText,
-      fontSize: 10,
-      lineHeight: 15,
-      marginTop: 8,
-    },
-    libraryCustomBadge: {
-      color: COLORS.green,
-      backgroundColor: COLORS.softGreen,
-      overflow: "hidden",
-      borderRadius: 7,
-      paddingHorizontal: 7,
-      paddingVertical: 4,
-      fontSize: 7,
-      fontWeight: "900",
-    },
-    activeBanner: {
-      backgroundColor: COLORS.darkGreen,
-      borderRadius: 12,
-      padding: 15,
-      marginBottom: 14,
-    },
-    activeBannerTitle: {
-      color: COLORS.onDark,
-      fontSize: 12,
-      fontWeight: "800",
-    },
-    activeBannerSub: { color: COLORS.textOnDark, fontSize: 10, marginTop: 5 },
-    workoutTop: {
-      backgroundColor: COLORS.softGreen,
-      borderRadius: 10,
-      padding: 13,
-      marginBottom: 12,
-    },
-    workoutTopTitle: { color: COLORS.green, fontWeight: "800", fontSize: 11 },
-    workoutTopSub: { color: COLORS.workoutSubtle, fontSize: 10, marginTop: 4 },
-    focusHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginTop: 3,
-      marginBottom: 5,
-    },
-    focusEyebrow: {
-      color: COLORS.green,
-      fontSize: 9,
-      fontWeight: "900",
-      letterSpacing: 1,
-    },
-    focusProgressText: { color: COLORS.muted, fontSize: 10, marginTop: 3 },
-    focusNav: { flexDirection: "row", gap: 7 },
-    focusNavButton: {
-      width: 38,
-      height: 38,
-      borderRadius: 12,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: COLORS.white,
-      borderWidth: 1,
-      borderColor: COLORS.line,
-    },
-    focusNavDisabled: { opacity: 0.35 },
-    focusNavText: {
-      color: COLORS.green,
-      fontSize: 24,
-      lineHeight: 26,
-      fontWeight: "700",
-    },
-    exerciseDots: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingVertical: 8,
-      gap: 8,
-    },
-    exerciseDot: {
-      width: 30,
-      height: 30,
-      borderRadius: 11,
-      backgroundColor: COLORS.white,
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    exerciseDotSelected: {
-      backgroundColor: COLORS.green,
-      borderColor: COLORS.green,
-    },
-    exerciseDotText: { color: COLORS.muted, fontSize: 10, fontWeight: "800" },
-    exerciseDotTextSelected: { color: COLORS.onPrimary },
-    exerciseFocusTitle: {
-      color: COLORS.ink,
-      fontSize: 21,
-      fontWeight: "900",
-      letterSpacing: -0.3,
-      marginBottom: 4,
-    },
-    previousSession: {
-      backgroundColor: COLORS.previousSurface,
-      borderRadius: 10,
-      padding: 10,
-      marginTop: 12,
-      marginBottom: 3,
-    },
-    previousSessionTitle: {
-      color: COLORS.green,
-      fontSize: 8,
-      letterSpacing: 0.7,
-      fontWeight: "900",
-    },
-    previousSessionValues: {
-      color: COLORS.previousText,
-      fontSize: 10,
-      lineHeight: 17,
-      marginTop: 4,
-    },
-    contextCard: { padding: 13 },
-    contextToggle: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      minHeight: 46,
-    },
-    contextDuration: {
-      color: COLORS.green,
-      fontSize: 9,
-      fontWeight: "800",
-      marginTop: 5,
-    },
-    contextFieldLabel: { marginTop: 12 },
-    energyOptions: {
-      flexDirection: "row",
-      gap: 5,
-      marginTop: 3,
-      marginBottom: 5,
-    },
-    energyOption: {
-      flex: 1,
-      minHeight: 49,
-      minWidth: 0,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: 5,
-      paddingHorizontal: 2,
-      borderWidth: 1,
-      borderColor: COLORS.line,
-      borderRadius: 9,
-      backgroundColor: COLORS.white,
-    },
-    energyOptionSelected: {
-      backgroundColor: COLORS.softGreen,
-      borderColor: COLORS.selectedBorder,
-    },
-    energyNumber: { color: COLORS.ink, fontSize: 12, fontWeight: "900" },
-    energyLabel: {
-      color: COLORS.muted,
-      fontSize: 7,
-      textAlign: "center",
-      marginTop: 2,
-    },
-    energySelectedText: { color: COLORS.green },
-    contextSaveHint: {
-      color: COLORS.muted,
-      fontSize: 9,
-      lineHeight: 14,
-      marginTop: 8,
-    },
-    restDock: {
-      position: "absolute",
-      bottom: 67,
-      left: 12,
-      right: 12,
-      minHeight: 60,
-      backgroundColor: COLORS.darkGreen,
-      borderRadius: 15,
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: 13,
-      paddingVertical: 8,
-      gap: 8,
-      shadowColor: COLORS.shadow,
-      shadowOpacity: 0.18,
-      shadowRadius: 12,
-      elevation: 8,
-    },
-    restDockCopy: { flex: 1 },
-    restDockLabel: {
-      color: COLORS.textOnDark,
-      fontSize: 8,
-      letterSpacing: 1,
-      fontWeight: "800",
-    },
-    restDockTimer: {
-      color: COLORS.lime,
-      fontSize: 22,
-      fontWeight: "900",
-      marginTop: 1,
-    },
-    restDockButton: {
-      minWidth: 53,
-      height: 38,
-      borderRadius: 10,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: COLORS.restButton,
-    },
-    restDockButtonText: {
-      color: COLORS.onDark,
-      fontSize: 11,
-      fontWeight: "800",
-    },
-    restDockSkip: {
-      minWidth: 58,
-      height: 38,
-      borderRadius: 10,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: COLORS.lime,
-    },
-    restDockSkipText: {
-      color: COLORS.darkGreen,
-      fontSize: 10,
-      fontWeight: "900",
-    },
-    sessionCard: {
-      backgroundColor: COLORS.white,
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      borderRadius: 12,
-      padding: 14,
-      marginBottom: 10,
-    },
-    sessionSummary: {
-      color: COLORS.secondaryText,
-      fontSize: 10,
-      lineHeight: 16,
-      marginTop: 8,
-    },
-    sessionContext: {
-      color: COLORS.muted,
-      fontSize: 9,
-      lineHeight: 14,
-      marginTop: 6,
-    },
-    sessionNotes: {
-      color: COLORS.muted,
-      fontSize: 10,
-      fontStyle: "italic",
-      marginTop: 7,
-    },
-    measureCard: { paddingVertical: 15 },
-    metricGrid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
-    metricCell: { width: "50%", paddingVertical: 8, paddingRight: 6 },
-    metricValue: {
-      color: COLORS.ink,
-      fontSize: 17,
-      fontWeight: "800",
-      marginTop: 4,
-    },
-    metricUnit: { color: COLORS.muted, fontSize: 10, fontWeight: "500" },
-    recordRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      paddingVertical: 13,
-    },
-    recordValue: { color: COLORS.green, fontWeight: "800", fontSize: 12 },
-    recordHighlight: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      backgroundColor: COLORS.surfaceSubtle,
-    },
-    prBadge: {
-      width: 43,
-      height: 43,
-      borderRadius: 14,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: COLORS.softGreen,
-    },
-    prBadgeText: { color: COLORS.green, fontSize: 12, fontWeight: "900" },
-    prValue: {
-      color: COLORS.green,
-      fontSize: 14,
-      fontWeight: "800",
-      marginTop: 2,
-    },
-    settingRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingVertical: 9,
-    },
-    emptyState: {
-      alignItems: "center",
-      paddingVertical: 28,
-      paddingHorizontal: 20,
-      backgroundColor: COLORS.white,
-      borderColor: COLORS.line,
-      borderWidth: 1,
-      borderStyle: "dashed",
-      borderRadius: 14,
-      marginVertical: 8,
-    },
-    emptyIcon: {
-      color: COLORS.green,
-      fontSize: 23,
-      backgroundColor: COLORS.softGreen,
-      overflow: "hidden",
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      paddingVertical: 5,
-      marginBottom: 10,
-    },
-    bottomNav: {
-      minHeight: 61,
-      backgroundColor: COLORS.white,
-      borderTopColor: COLORS.line,
-      borderTopWidth: 1,
-      flexDirection: "row",
-      justifyContent: "space-around",
-      paddingBottom: Platform.OS === "android" ? 3 : 15,
-      paddingTop: 7,
-    },
-    navItem: {
-      alignItems: "center",
-      justifyContent: "center",
-      flex: 1,
-      gap: 2,
-    },
-    navIcon: { color: COLORS.muted, fontSize: 18, lineHeight: 22 },
-    navLabel: { color: COLORS.muted, fontSize: 8, fontWeight: "600" },
-    navSelected: { color: COLORS.green, fontWeight: "800" },
-    modalBackdrop: {
-      flex: 1,
-      justifyContent: "flex-end",
-      backgroundColor: "transparent",
-    },
-    modalSheet: {
-      backgroundColor: COLORS.paper,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      paddingHorizontal: 19,
-      paddingTop: 8,
-      paddingBottom: Platform.OS === "android" ? 20 : 32,
-      maxHeight: "92%",
-    },
-    modalTop: {
-      position: "relative",
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 11,
-      minHeight: 24,
-    },
-    modalHandle: {
-      width: 38,
-      height: 4,
-      borderRadius: 4,
-      backgroundColor: COLORS.checkboxBorder,
-    },
-    modalCloseContainer: {
-      position: "absolute",
-      right: 0,
-      top: -10,
-      padding: 10,
-      zIndex: 10,
-    },
-    modalClose: {
-      color: COLORS.muted,
-      fontSize: 28,
-      lineHeight: 28,
-    },
-    modalTitle: {
-      color: COLORS.ink,
-      fontSize: 20,
-      fontWeight: "800",
-      marginBottom: 12,
-    },
-    modalContent: { marginBottom: 9 },
-    bottomPadding: { height: 10 },
-    toast: {
-      position: "absolute",
-      alignSelf: "center",
-      bottom: 76,
-      backgroundColor: COLORS.darkGreen,
-      borderRadius: 10,
-      paddingHorizontal: 15,
-      paddingVertical: 11,
-      maxWidth: "90%",
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 18,
-    },
-    toastAboveTimer: { bottom: 136 },
-    toastText: { color: COLORS.onDark, fontSize: 11, fontWeight: "600" },
-    undoActionText: { color: COLORS.lime, fontSize: 11, fontWeight: "900" },
-    errorText: { color: COLORS.red, fontSize: 11, marginTop: 10 },
-    loading: {
-      flex: 1,
-      backgroundColor: COLORS.paper,
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 26,
-    },
-    brand: {
-      color: COLORS.green,
-      fontWeight: "900",
-      fontSize: 17,
-      letterSpacing: 1.5,
-      marginBottom: 9,
-    },
-    onboardingScroll: {
-      flexGrow: 1,
-      justifyContent: "center",
-      paddingHorizontal: 22,
-      paddingVertical: 28,
-    },
-    welcomeMark: {
-      width: 48,
-      height: 48,
-      borderRadius: 16,
-      backgroundColor: COLORS.darkGreen,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 21,
-    },
-    welcomeMarkText: {
-      color: COLORS.lime,
-      fontWeight: "900",
-      fontSize: 14,
-      letterSpacing: 0.6,
-    },
-    welcomeTitle: {
-      color: COLORS.ink,
-      fontSize: 32,
-      fontWeight: "900",
-      letterSpacing: -1,
-      lineHeight: 37,
-      marginTop: 1,
-      marginBottom: 9,
-    },
-    welcomeDescription: {
-      color: COLORS.muted,
-      fontSize: 12,
-      lineHeight: 19,
-      marginBottom: 16,
-    },
-    onboardingCard: { padding: 17, borderRadius: 17 },
-    daysLabel: { marginTop: 15 },
-    unitSelector: { flexDirection: "row", gap: 9, marginBottom: 5 },
-    unitOption: {
-      flex: 1,
-      paddingVertical: 12,
-      paddingHorizontal: 11,
-      borderWidth: 1,
-      borderColor: COLORS.line,
-      borderRadius: 10,
-      backgroundColor: COLORS.white,
-    },
-    unitOptionSelected: {
-      backgroundColor: COLORS.softGreen,
-      borderColor: COLORS.selectedBorder,
-    },
-    unitOptionTitle: { color: COLORS.ink, fontSize: 11, fontWeight: "800" },
-    unitOptionSubtitle: { color: COLORS.muted, fontSize: 9, marginTop: 3 },
-    unitOptionTitleSelected: { color: COLORS.green },
-    privacyNote: {
-      color: COLORS.muted,
-      fontSize: 10,
-      lineHeight: 16,
-      textAlign: "center",
-      marginTop: 8,
-      paddingHorizontal: 8,
-    },
-  });
 }

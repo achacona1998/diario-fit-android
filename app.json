@@ -21,10 +21,14 @@
       },
       "predictiveBackGestureEnabled": false
     },
+    "scheme": "diariofit",
     "plugins": [
+      "expo-router",
       "expo-sharing",
       "expo-notifications",
-      "expo-font"
+      "expo-font",
+      "expo-router",
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {
