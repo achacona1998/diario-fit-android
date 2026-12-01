@@ -12,6 +12,7 @@
     "android": {
       "package": "com.diariofit.app",
       "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#173C2A",
         "foregroundImage": "./assets/android-icon-foreground.png",

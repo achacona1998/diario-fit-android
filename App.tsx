@@ -4329,7 +4329,7 @@ export default function App() {
         }>
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          behavior={Platform.OS === "ios" ? "padding" : "height"}>
           <BlurView
             intensity={20}
             tint={COLORS.statusBar === "dark" ? "light" : "dark"}
@@ -4343,10 +4343,12 @@ export default function App() {
             <View style={styles.modalTop}>
               <View style={styles.modalHandle} />
               <Pressable
+                style={styles.modalCloseContainer}
+                hitSlop={15}
                 onPress={() =>
                   modal === "library" ? closeExerciseLibrary() : setModal(null)
                 }>
-                <Text style={styles.modalClose}>×</Text>
+                <Ionicons name="close" style={styles.modalClose} />
               </Pressable>
             </View>
             <Text style={styles.modalTitle}>{title}</Text>
@@ -4417,112 +4419,116 @@ export default function App() {
     <ThemeContext.Provider value={COLORS}>
       <GestureHandlerRootView style={styles.app}>
         <SafeAreaView style={styles.app}>
-          <StatusBar style={COLORS.statusBar} />
-          {screen === "Rutinas" ? (
-            <NestableScrollContainer
-              contentContainerStyle={[
-                styles.scrollContent,
-                secondsRemaining !== null && styles.scrollContentWithTimer,
-              ]}
-              keyboardShouldPersistTaps="handled">
-              {content}
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            </NestableScrollContainer>
-          ) : (
-            <ScrollView
-              contentContainerStyle={[
-                styles.scrollContent,
-                secondsRemaining !== null && styles.scrollContentWithTimer,
-              ]}
-              keyboardShouldPersistTaps="handled">
-              {content}
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            </ScrollView>
-          )}
-          {secondsRemaining !== null ? (
-            <View style={styles.restDock}>
-              <View style={styles.restDockCopy}>
-                <Text style={styles.restDockLabel}>DESCANSO</Text>
-                <Text style={styles.restDockTimer}>
-                  {Math.floor(secondsRemaining / 60)}:
-                  {String(secondsRemaining % 60).padStart(2, "0")}
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Añadir 30 segundos de descanso"
-                style={styles.restDockButton}
-                onPress={() =>
-                  setSecondsRemaining((value) => (value || 0) + 30)
-                }>
-                <Text style={styles.restDockButtonText}>+30s</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Saltar descanso"
-                style={styles.restDockSkip}
-                onPress={() => setSecondsRemaining(null)}>
-                <Text style={styles.restDockSkipText}>Saltar</Text>
-              </Pressable>
-            </View>
-          ) : null}
-          <View style={styles.bottomNav}>
-            {(
-              [
-                "Inicio",
-                "Rutinas",
-                "Entrenar",
-                "Sesiones",
-                "Progreso",
-              ] as Screen[]
-            ).map((item) => (
-              <Pressable
-                key={item}
-                onPress={() => setScreen(item)}
-                style={styles.navItem}>
-                <Ionicons
-                  name={
-                    (
-                      {
-                        Inicio: "home",
-                        Rutinas: "list",
-                        Entrenar: "add-circle",
-                        Sesiones: "time",
-                        Progreso: "trending-up",
-                      } as Record<string, any>
-                    )[item]
-                  }
-                  size={24}
-                  color={screen === item ? COLORS.green : COLORS.muted}
-                  style={styles.navIcon}
-                />
-                <Text
-                  style={[
-                    styles.navLabel,
-                    screen === item && styles.navSelected,
-                  ]}>
-                  {item}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          {toast ? (
-            <View
-              style={[
-                styles.toast,
-                secondsRemaining !== null && styles.toastAboveTimer,
-              ]}>
-              <Text style={styles.toastText}>{toast}</Text>
-              {undoSetSnapshot ? (
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}>
+            <StatusBar style={COLORS.statusBar} />
+            {screen === "Rutinas" ? (
+              <NestableScrollContainer
+                contentContainerStyle={[
+                  styles.scrollContent,
+                  secondsRemaining !== null && styles.scrollContentWithTimer,
+                ]}
+                keyboardShouldPersistTaps="handled">
+                {content}
+                {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              </NestableScrollContainer>
+            ) : (
+              <ScrollView
+                contentContainerStyle={[
+                  styles.scrollContent,
+                  secondsRemaining !== null && styles.scrollContentWithTimer,
+                ]}
+                keyboardShouldPersistTaps="handled">
+                {content}
+                {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              </ScrollView>
+            )}
+            {secondsRemaining !== null ? (
+              <View style={styles.restDock}>
+                <View style={styles.restDockCopy}>
+                  <Text style={styles.restDockLabel}>DESCANSO</Text>
+                  <Text style={styles.restDockTimer}>
+                    {Math.floor(secondsRemaining / 60)}:
+                    {String(secondsRemaining % 60).padStart(2, "0")}
+                  </Text>
+                </View>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => void undoSetRemoval()}>
-                  <Text style={styles.undoActionText}>Deshacer</Text>
+                  accessibilityLabel="Añadir 30 segundos de descanso"
+                  style={styles.restDockButton}
+                  onPress={() =>
+                    setSecondsRemaining((value) => (value || 0) + 30)
+                  }>
+                  <Text style={styles.restDockButtonText}>+30s</Text>
                 </Pressable>
-              ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Saltar descanso"
+                  style={styles.restDockSkip}
+                  onPress={() => setSecondsRemaining(null)}>
+                  <Text style={styles.restDockSkipText}>Saltar</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            <View style={styles.bottomNav}>
+              {(
+                [
+                  "Inicio",
+                  "Rutinas",
+                  "Entrenar",
+                  "Sesiones",
+                  "Progreso",
+                ] as Screen[]
+              ).map((item) => (
+                <Pressable
+                  key={item}
+                  onPress={() => setScreen(item)}
+                  style={styles.navItem}>
+                  <Ionicons
+                    name={
+                      (
+                        {
+                          Inicio: "home",
+                          Rutinas: "list",
+                          Entrenar: "add-circle",
+                          Sesiones: "time",
+                          Progreso: "trending-up",
+                        } as Record<string, any>
+                      )[item]
+                    }
+                    size={24}
+                    color={screen === item ? COLORS.green : COLORS.muted}
+                    style={styles.navIcon}
+                  />
+                  <Text
+                    style={[
+                      styles.navLabel,
+                      screen === item && styles.navSelected,
+                    ]}>
+                    {item}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-          ) : null}
-          {renderModal()}
+            {toast ? (
+              <View
+                style={[
+                  styles.toast,
+                  secondsRemaining !== null && styles.toastAboveTimer,
+                ]}>
+                <Text style={styles.toastText}>{toast}</Text>
+                {undoSetSnapshot ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => void undoSetRemoval()}>
+                    <Text style={styles.undoActionText}>Deshacer</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+            {renderModal()}
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </GestureHandlerRootView>
     </ThemeContext.Provider>
@@ -5562,13 +5568,17 @@ function createStyles(COLORS: typeof LIGHT_COLORS) {
       borderRadius: 4,
       backgroundColor: COLORS.checkboxBorder,
     },
-    modalClose: {
+    modalCloseContainer: {
       position: "absolute",
       right: 0,
-      top: -13,
+      top: -10,
+      padding: 10,
+      zIndex: 10,
+    },
+    modalClose: {
       color: COLORS.muted,
-      fontSize: 24,
-      padding: 5,
+      fontSize: 28,
+      lineHeight: 28,
     },
     modalTitle: {
       color: COLORS.ink,
