@@ -603,9 +603,11 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
                   exercise.instructions,
                 );
               }
-              const existingNames = await db.getAllAsync<{ name: string }>(
-                "SELECT name FROM routine_exercises UNION SELECT name FROM session_exercises",
-              );
+              // Ignorar migración de union de tablas antiguas para no fallar en FROM routine_exercises
+              // const existingNames = await db.getAllAsync<{ name: string }>(
+              //   "SELECT name FROM routine_exercises UNION SELECT name FROM session_exercises",
+              // );
+              const existingNames: { name: string }[] = [];
               for (const { name } of existingNames) {
                 let entry = await db.getFirstAsync<{ id: string }>(
                   "SELECT id FROM exercise_library WHERE name = ? COLLATE NOCASE",

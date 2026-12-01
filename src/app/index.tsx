@@ -4,6 +4,7 @@
 /* eslint-disable react-hooks/refs */
 import { StatusBar } from "expo-status-bar";
 import { Card, SectionTitle, Field, Button } from "../components/ui";
+import Logo from "../components/Logo";
 import { useThemeStyles } from "../hooks/useTheme";
 import * as Notifications from "expo-notifications";
 import * as DocumentPicker from "expo-document-picker";
@@ -1815,7 +1816,17 @@ export default function App() {
     return (
       <View style={styles.pageHeader}>
         <View>
-          <Text style={styles.eyebrow}>DIARIO FIT · LOCAL</Text>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              marginBottom: 7,
+            }}>
+            <Logo width={18} height={15} style={{ marginRight: 6 }} />
+            <Text style={[styles.eyebrow, { marginBottom: 0 }]}>
+              DIARIO FIT
+            </Text>
+          </View>
           <Text style={styles.pageTitle}>{title}</Text>
           <Text style={styles.pageSubtitle}>{subtitle}</Text>
         </View>
@@ -3523,8 +3534,8 @@ export default function App() {
         <ScrollView
           contentContainerStyle={styles.onboardingScroll}
           keyboardShouldPersistTaps="handled">
-          <View style={styles.welcomeMark}>
-            <Text style={styles.welcomeMarkText}>DF</Text>
+          <View style={{ marginBottom: 20, alignSelf: "flex-start" }}>
+            <Logo width={60} height={51} />
           </View>
           <Text style={styles.eyebrow}>BIENVENIDO A DIARIO FIT</Text>
           <Text style={styles.welcomeTitle}>
