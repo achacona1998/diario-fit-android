@@ -679,7 +679,7 @@ export async function listRoutines(): Promise<Routine[]> {
       `SELECT re.routine_id AS id, re.id AS exercise_id, re.name AS exercise_name,
               re.target_sets, re.min_reps, re.max_reps, re.target_rir, re.rest_seconds,
               re.order_index, re.group_id, re.group_type, re.library_exercise_id,
-              el.muscle_group, el.equipment, el.instructions, 
+              el.muscle_group, el.equipment, el.instructions
        FROM routine_exercises re
        LEFT JOIN exercise_library el ON el.id = re.library_exercise_id
        ORDER BY re.routine_id, re.order_index`,
