@@ -9,7 +9,7 @@ import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
 
 export default function SessionsScreen() {
-  const { sessions, weekSessions, weightUnit, removeSession } = useWorkout();
+  const { sessions, weekSessions, weightUnit, presentationMode, removeSession } = useWorkout();
   const { styles } = useThemeStyles();
   function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
   return <ScreenContainer>{renderSessions()}</ScreenContainer>;
@@ -35,7 +35,7 @@ function renderSessions() {
                 key={session.id}
                 session={session}
                 onOpen={() => showSessionAlert(session)}
-                onDelete={() =>
+                onDelete={presentationMode ? undefined : () =>
                   Alert.alert(
                     "Borrar sesión",
                     "Esta acción no se puede deshacer.",
@@ -64,7 +64,7 @@ function renderSessions() {
               key={session.id}
               session={session}
               onOpen={() => showSessionAlert(session)}
-              onDelete={() =>
+              onDelete={presentationMode ? undefined : () =>
                 Alert.alert(
                   "Borrar sesión",
                   "Esta acción no se puede deshacer.",

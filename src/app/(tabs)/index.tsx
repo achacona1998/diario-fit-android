@@ -11,7 +11,7 @@ import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
 
 export default function HomeScreen() {
-  const { showOnboarding, routines, weekSessions, measurements, records, active, profileName, profileTrainingDays, onboardingName, setOnboardingName, onboardingWeight, setOnboardingWeight, onboardingSystem, setOnboardingSystem, onboardingDays, setOnboardingDays, onboardingSaving, weightUnit, todayRoutine, lastMeasure, completeOnboarding, openRoutine, startWorkout, navigateTo } = useWorkout();
+  const { showOnboarding, routines, weekSessions, measurements, records, active, profileName, profileTrainingDays, onboardingName, setOnboardingName, onboardingWeight, setOnboardingWeight, onboardingSystem, setOnboardingSystem, onboardingDays, setOnboardingDays, onboardingSaving, weightUnit, todayRoutine, lastMeasure, completeOnboarding, openRoutine, startWorkout, navigateTo, presentationMode } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
   function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
   return <ScreenContainer>{showOnboarding ? renderOnboarding() : renderHome()}</ScreenContainer>;
@@ -122,7 +122,7 @@ function renderHome() {
         </Card>
         <SectionTitle
           title="Plan semanal"
-          action="Editar"
+          action={presentationMode ? "Ver rutinas" : "Editar"}
           onAction={() => navigateTo("Rutinas")}
         />
         <Card>
@@ -146,7 +146,7 @@ function renderHome() {
               </View>
             );
           })}
-          {routines.length === 0 ? (
+          {routines.length === 0 && !presentationMode ? (
             <Button
               title="Crear mi rutina"
               variant="secondary"
@@ -268,9 +268,11 @@ function renderHome() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.statLabel}>
-                {latestRecord.source === "auto"
-                  ? "RÉCORD DETECTADO"
-                  : "REGISTRO MANUAL"}
+                {presentationMode
+                  ? "ÚLTIMO RÉCORD"
+                  : latestRecord.source === "auto"
+                    ? "RÉCORD DETECTADO"
+                    : "REGISTRO MANUAL"}
               </Text>
               <Text style={styles.cardTitle}>{latestRecord.exerciseName}</Text>
               <Text style={styles.prValue}>

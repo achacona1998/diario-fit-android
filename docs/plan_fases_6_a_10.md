@@ -99,3 +99,12 @@ La app ya usa Expo Router, pantallas separadas y un `WorkoutProvider` para el es
 - La restauración sigue siendo transaccional y reemplaza los datos locales después de la confirmación del usuario.
 - El JSON exportado no está cifrado. La interfaz actual no ofrece edición de sesiones terminadas; el registro audita los cambios que lleguen a `updateWorkoutSet` para esas sesiones.
 - Validado con TypeScript, ESLint, exportación Android y una comprobación SQLite de append-only y paridad de la tabla de auditoría al serializar y restaurar.
+
+### Fase 8: modo presentación
+
+- Se activa o desactiva con cinco pulsaciones rápidas sobre la versión de la app en Ajustes.
+- El estado queda guardado en `app_settings` de SQLite y se conserva al reiniciar.
+- Oculta la creación, edición, duplicación y eliminación de rutinas; también oculta la eliminación de sesiones, ejercicios y series, el registro manual de marcas y las etiquetas de origen “Manual/Detectada”.
+- Las marcas se muestran con una etiqueta neutral. Los registros de auditoría siguen sin exponerse en la interfaz.
+- La pantalla de historial todavía no permite editar sesiones completadas, por lo que tampoco ofrece una acción de edición histórica que haya que ocultar.
+- Validado con TypeScript, ESLint y exportación Android.

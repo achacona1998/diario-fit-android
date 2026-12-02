@@ -9,7 +9,7 @@ import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
 
 export default function ProgressScreen() {
-  const { measurements, records, personalRecords, weeklyMuscleVolume, weeklySessionCounts, plannedWorkoutCount, progressExercises, selectedProgressExercise, setSelectedProgressExercise, progressRange, setProgressRange, progressRangeStartInput, setProgressRangeStartInput, progressRangeEndInput, setProgressRangeEndInput, progressMetric, setProgressMetric, exerciseProgress, progressLoading, progressError, setModal, setPerformanceWeight, setPerformanceReps, setPerformanceExercise, weightUnit, openMeasurement, getWeekStart } = useWorkout();
+  const { measurements, records, personalRecords, weeklyMuscleVolume, weeklySessionCounts, plannedWorkoutCount, progressExercises, selectedProgressExercise, setSelectedProgressExercise, progressRange, setProgressRange, progressRangeStartInput, setProgressRangeStartInput, progressRangeEndInput, setProgressRangeEndInput, progressMetric, setProgressMetric, exerciseProgress, progressLoading, progressError, setModal, setPerformanceWeight, setPerformanceReps, setPerformanceExercise, weightUnit, openMeasurement, getWeekStart, presentationMode } = useWorkout();
   const { styles } = useThemeStyles();
   function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
   return <ScreenContainer>{renderProgress()}</ScreenContainer>;
@@ -485,8 +485,8 @@ function renderProgress() {
         </Card>
         <SectionTitle
           title="Marcas registradas"
-          action="+ Registrar"
-          onAction={() => {
+          action={presentationMode ? undefined : "+ Registrar"}
+          onAction={presentationMode ? undefined : () => {
             setPerformanceExercise("");
             setPerformanceWeight("");
             setPerformanceReps("");
@@ -498,8 +498,11 @@ function renderProgress() {
             <View style={{ flex: 1 }}>
               <Text style={styles.exerciseName}>{record.exerciseName}</Text>
               <Text style={styles.metaText}>
-                {formatDate(record.date)} ·{" "}
-                {record.source === "auto" ? "Detectada" : "Manual"}
+                {presentationMode
+                  ? formatDate(record.date)
+                  : `${formatDate(record.date)} · ${
+                      record.source === "auto" ? "Detectada" : "Manual"
+                    }`}
               </Text>
             </View>
             <Text style={styles.recordValue}>

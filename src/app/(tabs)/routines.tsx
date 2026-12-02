@@ -8,7 +8,7 @@ import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
 
 export default function RoutinesScreen() {
-  const { routines, openRoutine, openExerciseLibrary, duplicateRoutine, startWorkout, removeRoutine } = useWorkout();
+  const { routines, presentationMode, openRoutine, openExerciseLibrary, duplicateRoutine, startWorkout, removeRoutine } = useWorkout();
   const { styles } = useThemeStyles();
   function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
   return <ScreenContainer nested>{renderRoutines()}</ScreenContainer>;
@@ -22,14 +22,20 @@ function renderRoutines() {
         )}
         <SectionTitle
           title="Mis plantillas"
-          action="Biblioteca de ejercicios"
-          onAction={() => openExerciseLibrary()}
+          action={presentationMode ? undefined : "Biblioteca de ejercicios"}
+          onAction={presentationMode ? undefined : () => openExerciseLibrary()}
         />
-        <Button title="+ Nueva rutina" onPress={() => openRoutine()} />
+        {!presentationMode ? (
+          <Button title="+ Nueva rutina" onPress={() => openRoutine()} />
+        ) : null}
         {routines.length === 0 ? (
           <EmptyState
             title="Aún no tienes rutinas"
-            text="Crea una plantilla y asígnala a tus días de entrenamiento."
+            text={
+              presentationMode
+                ? "No hay rutinas para mostrar en este momento."
+                : "Crea una plantilla y asígnala a tus días de entrenamiento."
+            }
           />
         ) : null}
         {routines.map((routine) => (
@@ -43,9 +49,11 @@ function renderRoutines() {
                     : "Sin días asignados"}
                 </Text>
               </View>
-              <Pressable onPress={() => openRoutine(routine)}>
-                <Text style={styles.actionText}>Editar</Text>
-              </Pressable>
+              {!presentationMode ? (
+                <Pressable onPress={() => openRoutine(routine)}>
+                  <Text style={styles.actionText}>Editar</Text>
+                </Pressable>
+              ) : null}
             </View>
             <Text style={styles.metaText}>
               {routine.exercises.length}{" "}
@@ -57,32 +65,36 @@ function renderRoutines() {
                 small
                 onPress={() => void startWorkout(routine)}
               />
-              <Button
-                title="Duplicar"
-                variant="secondary"
-                small
-                onPress={() => void duplicateRoutine(routine)}
-              />
-              <Button
-                title="Borrar"
-                variant="danger"
-                small
-                onPress={() =>
-                  Alert.alert(
-                    "Borrar rutina",
-                    "El historial de sesiones se conservará.",
-                    [
-                      { text: "Cancelar", style: "cancel" },
-                      {
-                        text: "Borrar",
-                        style: "destructive",
-                        onPress: () =>
-                          void removeRoutine(routine.id),
-                      },
-                    ],
-                  )
-                }
-              />
+              {!presentationMode ? (
+                <Button
+                  title="Duplicar"
+                  variant="secondary"
+                  small
+                  onPress={() => void duplicateRoutine(routine)}
+                />
+              ) : null}
+              {!presentationMode ? (
+                <Button
+                  title="Borrar"
+                  variant="danger"
+                  small
+                  onPress={() =>
+                    Alert.alert(
+                      "Borrar rutina",
+                      "El historial de sesiones se conservará.",
+                      [
+                        { text: "Cancelar", style: "cancel" },
+                        {
+                          text: "Borrar",
+                          style: "destructive",
+                          onPress: () =>
+                            void removeRoutine(routine.id),
+                        },
+                      ],
+                    )
+                  }
+                />
+              ) : null}
             </View>
           </Card>
         ))}

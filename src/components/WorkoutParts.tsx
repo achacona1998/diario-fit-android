@@ -30,7 +30,7 @@ export function SetLine({
   previousSet?: WorkoutSet;
   onSave: (set: WorkoutSet) => Promise<void>;
   onCopy?: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   onComplete: (set: WorkoutSet) => void;
   weightUnit: string;
 }) {
@@ -103,12 +103,14 @@ export function SetLine({
             <Text style={styles.copySetText}>Copiar anterior</Text>
           </Pressable>
         ) : null}
-        <Pressable
-          accessibilityLabel={`Eliminar serie ${set.setNumber}`}
-          onPress={onDelete}
-          style={styles.removeSetButton}>
-          <Text style={styles.removeSetText}>×</Text>
-        </Pressable>
+        {onDelete ? (
+          <Pressable
+            accessibilityLabel={`Eliminar serie ${set.setNumber}`}
+            onPress={onDelete}
+            style={styles.removeSetButton}>
+            <Text style={styles.removeSetText}>×</Text>
+          </Pressable>
+        ) : null}
       </View>
       <View style={styles.setFields}>
         <View style={styles.setField}>

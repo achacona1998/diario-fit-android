@@ -90,6 +90,8 @@ const [progressError, setProgressError] = useState("");
 const [active, setActive] = useState<WorkoutSession | null>(null);
 
 const [settings, setSettings] = useState<Record<string, string>>({});
+const presentationMode = settings.presentation_mode === "true";
+const presentationModeToggleRef = useRef(false);
 
 const [profileName, setProfileName] = useState("");
 
@@ -608,6 +610,23 @@ async function saveRoutineOrder(routine: Routine) {
 
 async function persistSetting(key: string, value: string) {
     await setSetting(key, value);
+  }
+
+async function togglePresentationMode() {
+    if (presentationModeToggleRef.current) return;
+    presentationModeToggleRef.current = true;
+    const enabled = !presentationMode;
+    const value = String(enabled);
+    try {
+      await setSetting("presentation_mode", value);
+      setSettings((current) => ({ ...current, presentation_mode: value }));
+      Alert.alert(
+        "Modo presentación",
+        enabled ? "Activado en este dispositivo." : "Desactivado.",
+      );
+    } finally {
+      presentationModeToggleRef.current = false;
+    }
   }
 
 async function saveSessionNotes(
@@ -1618,6 +1637,8 @@ async function addFreeExercise() {
       setActive,
       settings,
       setSettings,
+      presentationMode,
+      togglePresentationMode,
       profileName,
       setProfileName,
       profileTrainingDays,

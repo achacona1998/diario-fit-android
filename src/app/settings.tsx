@@ -1,14 +1,33 @@
 import { Card, Field, Button } from "../components/ui";
 import { useThemeStyles } from "../hooks/useTheme";
 import { Alert, Pressable, Switch, Text, View } from "react-native";
+import { useRef } from "react";
+import Constants from "expo-constants";
 import { WEEKDAYS } from "../utils/workout";
 import { useWorkout } from "../hooks/useWorkout";
 import ScreenHeader from "../components/ScreenHeader";
 import ScreenContainer from "../components/ScreenContainer";
 
 export default function SettingsScreen() {
-  const { settings, profileName, setProfileName, profileTrainingDays, setProfileTrainingDays, reminderEnabled, setReminderEnabled, reminderTime, setReminderTime, headerDefaults, setHeaderDefaults, weightUnit, lengthUnit, run, saveProfile, saveReminders, exportBackup, exportSessionsCsv, exportMeasurementsCsv, exportPdfReport, chooseBackup, persistSetting } = useWorkout();
+  const { settings, profileName, setProfileName, profileTrainingDays, setProfileTrainingDays, reminderEnabled, setReminderEnabled, reminderTime, setReminderTime, headerDefaults, setHeaderDefaults, weightUnit, lengthUnit, run, saveProfile, saveReminders, exportBackup, exportSessionsCsv, exportMeasurementsCsv, exportPdfReport, chooseBackup, persistSetting, togglePresentationMode } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
+  const versionTaps = useRef(0);
+  const lastVersionTap = useRef(0);
+  const appVersion = Constants.expoConfig?.version ?? "1.0.0";
+  function handleVersionTap() {
+    const now = Date.now();
+    versionTaps.current =
+      now - lastVersionTap.current > 2000 ? 1 : versionTaps.current + 1;
+    lastVersionTap.current = now;
+    if (versionTaps.current < 5) return;
+    versionTaps.current = 0;
+    void togglePresentationMode().catch((caught: unknown) =>
+      Alert.alert(
+        "No se pudo cambiar el modo",
+        caught instanceof Error ? caught.message : "Inténtalo de nuevo.",
+      ),
+    );
+  }
   function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
   return <ScreenContainer>{renderSettings()}</ScreenContainer>;
 
@@ -243,6 +262,13 @@ function renderSettings() {
             }
           />
         </Card>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Diario Fit, versión ${appVersion}`}
+          onPress={handleVersionTap}
+          style={{ alignSelf: "center", paddingVertical: 16 }}>
+          <Text style={styles.metaText}>Diario Fit · v{appVersion}</Text>
+        </Pressable>
       </>
     );
   }

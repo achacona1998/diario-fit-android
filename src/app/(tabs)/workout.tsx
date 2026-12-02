@@ -8,7 +8,7 @@ import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
 
 export default function WorkoutScreen() {
-  const { routines, sessions, active, setModal, setLibraryExerciseId, setExerciseName, setTargetSets, setMinReps, setMaxReps, setTargetRir, setRestSeconds, conclusion, setConclusion, energyRating, setEnergyRating, sleepHoursInput, setSleepHoursInput, waterMlInput, setWaterMlInput, discomfortInput, setDiscomfortInput, supplementsInput, setSupplementsInput, sessionContextExpanded, setSessionContextExpanded, sessionContextError, weightUnit, todayRoutine, openRoutine, startWorkout, saveSet, removeSetWithUndo, copyPreviousSet, completeSet, completeWorkout, addSet, navigateTo, removeSessionExercise, saveSessionNotes } = useWorkout();
+  const { routines, sessions, active, setModal, setLibraryExerciseId, setExerciseName, setTargetSets, setMinReps, setMaxReps, setTargetRir, setRestSeconds, conclusion, setConclusion, energyRating, setEnergyRating, sleepHoursInput, setSleepHoursInput, waterMlInput, setWaterMlInput, discomfortInput, setDiscomfortInput, supplementsInput, setSupplementsInput, sessionContextExpanded, setSessionContextExpanded, sessionContextError, weightUnit, todayRoutine, openRoutine, startWorkout, saveSet, removeSetWithUndo, copyPreviousSet, completeSet, completeWorkout, addSet, navigateTo, removeSessionExercise, saveSessionNotes, presentationMode } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
   function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
   return <ScreenContainer>{renderWorkout()}</ScreenContainer>;
@@ -40,7 +40,7 @@ function renderWorkout() {
               onPress={() => void startWorkout(todayRoutine)}
             />
           </Card>
-          {routines.length === 0 ? (
+          {routines.length === 0 && !presentationMode ? (
             <Button
               title="Crear rutina"
               variant="secondary"
@@ -268,24 +268,26 @@ function renderWorkout() {
                   ) : null}
                   <Text style={styles.suggestionText}>{suggestion}</Text>
                 </View>
-                <Pressable
-                  onPress={() =>
-                    Alert.alert(
-                      "Quitar ejercicio",
-                      "Las sesiones históricas no cambiarán.",
-                      [
-                        { text: "Cancelar", style: "cancel" },
-                        {
-                          text: "Quitar",
-                          style: "destructive",
-                          onPress: () =>
-                            void removeSessionExercise(exercise.id),
-                        },
-                      ],
-                    )
-                  }>
-                  <Text style={styles.removeSetText}>×</Text>
-                </Pressable>
+                {!presentationMode ? (
+                  <Pressable
+                    onPress={() =>
+                      Alert.alert(
+                        "Quitar ejercicio",
+                        "Las sesiones históricas no cambiarán.",
+                        [
+                          { text: "Cancelar", style: "cancel" },
+                          {
+                            text: "Quitar",
+                            style: "destructive",
+                            onPress: () =>
+                              void removeSessionExercise(exercise.id),
+                          },
+                        ],
+                      )
+                    }>
+                    <Text style={styles.removeSetText}>×</Text>
+                  </Pressable>
+                ) : null}
               </View>
               <View style={styles.previousSession}>
                 <Text style={styles.previousSessionTitle}>
@@ -324,7 +326,11 @@ function renderWorkout() {
                   weightUnit={weightUnit}
                   onSave={saveSet}
                   onComplete={(updated) => void completeSet(updated)}
-                  onDelete={() => void removeSetWithUndo(set, exercise.id)}
+                  onDelete={
+                    presentationMode
+                      ? undefined
+                      : () => void removeSetWithUndo(set, exercise.id)
+                  }
                 />
               ))}
               <Button
