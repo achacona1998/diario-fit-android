@@ -82,3 +82,20 @@ Este documento detalla el "roadmap" de evolución para la aplicación Diario Fit
 - **Aprobación:** Cada fase requerirá aprobación explícita del usuario antes de iniciar.
 - **Commits:** Al terminar cada fase, se realizará una pausa, revisión general (Lint/TS) y un `git commit` semántico detallando el Problema, Causa y Solución.
 - **Calidad:** Ninguna fase se dará por concluida si existen errores de TypeScript o dependencias huérfanas.
+
+---
+
+## Estado de implementación
+
+### Fase 6: completada
+
+La app ya usa Expo Router, pantallas separadas y un `WorkoutProvider` para el estado y la persistencia local.
+
+### Fase 7: respaldo y auditoría
+
+- La exportación e importación JSON ya estaban disponibles en Ajustes; ahora las exportaciones leen las tablas dentro de una transacción para obtener una copia consistente.
+- La versión 5 del esquema añade `audit_logs` como registro append-only. Cada cambio de peso o repeticiones de una serie de una sesión completada guarda los valores anterior y nuevo, la fecha de edición y una instantánea del contexto de la sesión y el ejercicio.
+- Los backups versión 5 incluyen el registro de auditoría. Se mantiene la importación de las versiones 1 a 4; esas copias anteriores se restauran sin registros de auditoría.
+- La restauración sigue siendo transaccional y reemplaza los datos locales después de la confirmación del usuario.
+- El JSON exportado no está cifrado. La interfaz actual no ofrece edición de sesiones terminadas; el registro audita los cambios que lleguen a `updateWorkoutSet` para esas sesiones.
+- Validado con TypeScript, ESLint, exportación Android y una comprobación SQLite de append-only y paridad de la tabla de auditoría al serializar y restaurar.

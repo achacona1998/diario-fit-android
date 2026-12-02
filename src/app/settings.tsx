@@ -202,9 +202,11 @@ function renderSettings() {
         <Card>
           <Text style={styles.sectionTitle}>Copia de seguridad</Text>
           <Text style={styles.bodyText}>
-            El JSON conserva todos tus datos y ajustes para restaurarlos. Los
-            CSV exportan el historial completo y el PDF resume las 50 sesiones y
-            12 medidas más recientes.
+            El JSON conserva tus datos, ajustes y auditoría de cambios para
+            restaurarlos. Las copias anteriores a la versión 5 no incluyen la
+            auditoría; el archivo JSON no está cifrado. Los CSV exportan el
+            historial completo y el PDF resume las 50 sesiones y 12 medidas más
+            recientes.
           </Text>
           <Button
             title="Exportar copia JSON"

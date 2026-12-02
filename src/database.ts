@@ -155,8 +155,8 @@ type RoutineRow = {
 };
 
 const DATABASE_NAME = "diario-fit.db";
-const CURRENT_SCHEMA = 4;
-const BACKUP_VERSION = 4;
+const CURRENT_SCHEMA = 5;
+const BACKUP_VERSION = 5;
 const BACKUP_TABLES = {
   app_settings: ["key", "value"],
   exercise_library: [
@@ -256,6 +256,22 @@ const BACKUP_TABLES = {
     "type",
     "source",
     "session_id",
+  ],
+  audit_logs: [
+    "sequence",
+    "id",
+    "session_id",
+    "session_name",
+    "session_date",
+    "session_exercise_id",
+    "exercise_name",
+    "workout_set_id",
+    "set_number",
+    "changed_at",
+    "previous_weight",
+    "previous_reps",
+    "new_weight",
+    "new_reps",
   ],
 } as const;
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -566,6 +582,34 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
             );
             CREATE INDEX IF NOT EXISTS performance_by_date ON performance_records(date);
             CREATE INDEX IF NOT EXISTS performance_by_exercise ON performance_records(exercise_name);
+            CREATE TABLE IF NOT EXISTS audit_logs (
+              sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+              id TEXT NOT NULL UNIQUE,
+              session_id TEXT NOT NULL,
+              session_name TEXT NOT NULL,
+              session_date TEXT NOT NULL,
+              session_exercise_id TEXT NOT NULL,
+              exercise_name TEXT NOT NULL,
+              workout_set_id TEXT NOT NULL,
+              set_number INTEGER NOT NULL,
+              changed_at TEXT NOT NULL,
+              previous_weight REAL,
+              previous_reps INTEGER,
+              new_weight REAL,
+              new_reps INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS audit_logs_by_session
+              ON audit_logs(session_id, sequence);
+            CREATE TRIGGER IF NOT EXISTS audit_logs_reject_update
+              BEFORE UPDATE ON audit_logs
+              BEGIN
+                SELECT RAISE(ABORT, 'Audit logs are append-only');
+              END;
+            CREATE TRIGGER IF NOT EXISTS audit_logs_reject_delete
+              BEFORE DELETE ON audit_logs
+              BEGIN
+                SELECT RAISE(ABORT, 'Audit logs are append-only');
+              END;
           `);
             if ((version?.user_version || 0) < 2) {
               await db.execAsync(`
@@ -1115,14 +1159,64 @@ export async function getSessionById(
 
 export async function updateWorkoutSet(set: WorkoutSet): Promise<void> {
   const db = await getDatabase();
-  await db.runAsync(
-    "UPDATE workout_sets SET weight = ?, reps = ?, rir = ?, rest_seconds = ? WHERE id = ?",
-    set.weight,
-    set.reps,
-    set.rir,
-    set.restSeconds,
-    set.id,
-  );
+  await db.withTransactionAsync(async () => {
+    const previous = await db.getFirstAsync<{
+      weight: number | null;
+      reps: number | null;
+      set_number: number;
+      session_id: string;
+      session_name: string;
+      session_date: string;
+      session_status: WorkoutSession["status"];
+      session_exercise_id: string;
+      exercise_name: string;
+    }>(
+      `SELECT ws.weight, ws.reps, ws.set_number,
+              s.id AS session_id, s.name AS session_name, s.date AS session_date,
+              s.status AS session_status, se.id AS session_exercise_id,
+              se.name AS exercise_name
+       FROM workout_sets ws
+       JOIN session_exercises se ON se.id = ws.session_exercise_id
+       JOIN sessions s ON s.id = se.session_id
+       WHERE ws.id = ?`,
+      set.id,
+    );
+    if (!previous) return;
+
+    await db.runAsync(
+      "UPDATE workout_sets SET weight = ?, reps = ?, rir = ?, rest_seconds = ? WHERE id = ?",
+      set.weight,
+      set.reps,
+      set.rir,
+      set.restSeconds,
+      set.id,
+    );
+
+    const changedPerformance =
+      previous.weight !== set.weight || previous.reps !== set.reps;
+    if (previous.session_status === "completed" && changedPerformance) {
+      await db.runAsync(
+        `INSERT INTO audit_logs
+          (id, session_id, session_name, session_date, session_exercise_id,
+           exercise_name, workout_set_id, set_number, changed_at,
+           previous_weight, previous_reps, new_weight, new_reps)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        createId(),
+        previous.session_id,
+        previous.session_name,
+        previous.session_date,
+        previous.session_exercise_id,
+        previous.exercise_name,
+        set.id,
+        previous.set_number,
+        new Date().toISOString(),
+        previous.weight,
+        previous.reps,
+        set.weight,
+        set.reps,
+      );
+    }
+  });
 }
 
 export async function updateSessionNotes(
@@ -1646,9 +1740,14 @@ export async function createManualPerformance(
 export async function exportDatabaseBackup(): Promise<string> {
   const db = await getDatabase();
   const tables = {} as DatabaseBackup["tables"];
-  for (const table of Object.keys(BACKUP_TABLES) as BackupTable[]) {
-    tables[table] = await db.getAllAsync<BackupRow>(`SELECT * FROM ${table}`);
-  }
+  await db.withTransactionAsync(async () => {
+    for (const table of Object.keys(BACKUP_TABLES) as BackupTable[]) {
+      const orderBy = table === "audit_logs" ? " ORDER BY sequence" : "";
+      tables[table] = await db.getAllAsync<BackupRow>(
+        `SELECT * FROM ${table}${orderBy}`,
+      );
+    }
+  });
   const backup: DatabaseBackup = {
     app: "Diario Fit",
     version: BACKUP_VERSION,
@@ -1670,10 +1769,10 @@ export async function importDatabaseBackup(content: string): Promise<void> {
   const backup = parsed as Partial<DatabaseBackup>;
   if (
     backup.app !== "Diario Fit" ||
-    (backup.version !== 1 &&
-      backup.version !== 2 &&
-      backup.version !== 3 &&
-      backup.version !== BACKUP_VERSION) ||
+    typeof backup.version !== "number" ||
+    !Number.isInteger(backup.version) ||
+    backup.version < 1 ||
+    backup.version > BACKUP_VERSION ||
     !backup.tables ||
     typeof backup.tables !== "object"
   ) {
@@ -1686,7 +1785,10 @@ export async function importDatabaseBackup(content: string): Promise<void> {
   for (const table of Object.keys(BACKUP_TABLES) as BackupTable[]) {
     const rows = backup.tables[table];
     if (!Array.isArray(rows)) {
-      if (table === "exercise_library" && backup.version < 4) {
+      if (
+        (table === "exercise_library" && backup.version < 4) ||
+        (table === "audit_logs" && backup.version < 5)
+      ) {
         prepared[table] = [];
         continue;
       }
@@ -1841,7 +1943,12 @@ export async function importDatabaseBackup(content: string): Promise<void> {
 
   const db = await getDatabase();
   await db.withTransactionAsync(async () => {
+    await db.execAsync(`
+      DROP TRIGGER IF EXISTS audit_logs_reject_update;
+      DROP TRIGGER IF EXISTS audit_logs_reject_delete;
+    `);
     const deleteOrder: BackupTable[] = [
+      "audit_logs",
       "performance_records",
       "workout_sets",
       "session_exercises",
@@ -1865,6 +1972,7 @@ export async function importDatabaseBackup(content: string): Promise<void> {
       "workout_sets",
       "body_measurements",
       "performance_records",
+      "audit_logs",
     ];
     for (const table of insertOrder) {
       const columns = BACKUP_TABLES[table] as readonly string[];
@@ -1874,5 +1982,17 @@ export async function importDatabaseBackup(content: string): Promise<void> {
         await db.runAsync(sql, ...columns.map((column) => row[column]));
       }
     }
+    await db.execAsync(`
+      CREATE TRIGGER IF NOT EXISTS audit_logs_reject_update
+        BEFORE UPDATE ON audit_logs
+        BEGIN
+          SELECT RAISE(ABORT, 'Audit logs are append-only');
+        END;
+      CREATE TRIGGER IF NOT EXISTS audit_logs_reject_delete
+        BEFORE DELETE ON audit_logs
+        BEGIN
+          SELECT RAISE(ABORT, 'Audit logs are append-only');
+        END;
+    `);
   });
 }
