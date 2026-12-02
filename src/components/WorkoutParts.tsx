@@ -1,0 +1,358 @@
+import { Alert, Pressable, Text, TextInput, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { NestableDraggableFlatList } from "react-native-draggable-flatlist";
+import { Button } from "./ui";
+import type {
+  Routine,
+  WorkoutSession,
+  WorkoutSet,
+} from "../database";
+import { useThemeStyles } from "../hooks/useTheme";
+import {
+  bestSet,
+  displayNumber,
+  exerciseGroupLabel,
+  formatDate,
+  sessionDuration,
+} from "../utils/workout";
+import { useWorkout } from "../hooks/useWorkout";
+
+export function SetLine({
+  set,
+  previousSet,
+  onSave,
+  onCopy,
+  onDelete,
+  onComplete,
+  weightUnit,
+}: {
+  set: WorkoutSet;
+  previousSet?: WorkoutSet;
+  onSave: (set: WorkoutSet) => Promise<void>;
+  onCopy?: () => void;
+  onDelete: () => void;
+  onComplete: (set: WorkoutSet) => void;
+  weightUnit: string;
+}) {
+  const { styles } = useThemeStyles();
+  const [weight, setWeight] = useState(
+    set.weight === null ? "" : String(set.weight),
+  );
+  const [reps, setReps] = useState(set.reps === null ? "" : String(set.reps));
+  const [rir, setRir] = useState(set.rir === null ? "" : String(set.rir));
+  const [rest, setRest] = useState(String(set.restSeconds));
+  const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const updatedSet = useCallback(
+    () => ({
+      ...set,
+      weight: weight === "" ? null : Number(weight),
+      reps: reps === "" ? null : Number(reps),
+      rir: rir === "" ? null : Number(rir),
+      restSeconds: Math.max(0, Number(rest) || 0),
+    }),
+    [set, weight, reps, rir, rest],
+  );
+  const reportSaveError = (caught: unknown) => {
+    Alert.alert(
+      "No se pudo guardar la serie",
+      caught instanceof Error ? caught.message : "Inténtalo de nuevo.",
+    );
+  };
+  const save = () => {
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    void onSave(updatedSet()).catch(reportSaveError);
+  };
+  useEffect(() => {
+    const unchanged =
+      weight === (set.weight === null ? "" : String(set.weight)) &&
+      reps === (set.reps === null ? "" : String(set.reps)) &&
+      rir === (set.rir === null ? "" : String(set.rir)) &&
+      rest === String(set.restSeconds);
+    if (unchanged) return;
+    autoSaveTimer.current = setTimeout(() => {
+      void onSave(updatedSet()).catch(reportSaveError);
+    }, 450);
+    return () => {
+      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    };
+  }, [
+    weight,
+    reps,
+    rir,
+    rest,
+    set.id,
+    set.weight,
+    set.reps,
+    set.rir,
+    set.restSeconds,
+    onSave,
+    updatedSet,
+  ]);
+  return (
+    <View style={styles.setEntry}>
+      <View style={styles.setEntryHeader}>
+        <View style={styles.setBadge}>
+          <Text style={styles.setBadgeText}>{set.setNumber}</Text>
+        </View>
+        <Text style={styles.setEntryTitle}>Serie {set.setNumber}</Text>
+        {previousSet && onCopy ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onCopy}
+            style={styles.copySetButton}>
+            <Text style={styles.copySetText}>Copiar anterior</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityLabel={`Eliminar serie ${set.setNumber}`}
+          onPress={onDelete}
+          style={styles.removeSetButton}>
+          <Text style={styles.removeSetText}>×</Text>
+        </Pressable>
+      </View>
+      <View style={styles.setFields}>
+        <View style={styles.setField}>
+          <Text style={styles.setFieldLabel}>
+            {weightUnit.toLocaleUpperCase("es")}
+          </Text>
+          <TextInput
+            accessibilityLabel={`Peso de la serie ${set.setNumber}`}
+            value={weight}
+            onChangeText={setWeight}
+            onBlur={save}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            style={styles.setInput}
+          />
+        </View>
+        <View style={styles.setField}>
+          <Text style={styles.setFieldLabel}>REPS</Text>
+          <TextInput
+            accessibilityLabel={`Repeticiones de la serie ${set.setNumber}`}
+            value={reps}
+            onChangeText={setReps}
+            onBlur={save}
+            keyboardType="number-pad"
+            placeholder="0"
+            style={styles.setInput}
+          />
+        </View>
+        <View style={styles.setField}>
+          <Text style={styles.setFieldLabel}>RIR</Text>
+          <TextInput
+            accessibilityLabel={`RIR de la serie ${set.setNumber}`}
+            value={rir}
+            onChangeText={setRir}
+            onBlur={save}
+            keyboardType="decimal-pad"
+            placeholder="—"
+            style={styles.setInput}
+          />
+        </View>
+        <View style={styles.setField}>
+          <Text style={styles.setFieldLabel}>DESCANSO</Text>
+          <TextInput
+            accessibilityLabel={`Descanso de la serie ${set.setNumber} en segundos`}
+            value={rest}
+            onChangeText={setRest}
+            onBlur={save}
+            keyboardType="number-pad"
+            style={styles.setInput}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Guardar serie ${set.setNumber} e iniciar descanso`}
+          style={styles.checkButton}
+          onPress={() => {
+            const updated = updatedSet();
+            void onSave(updated)
+              .then(() => onComplete(updated))
+              .catch(reportSaveError);
+          }}>
+          <Text style={styles.checkText}>✓</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+export function SessionCard({
+  session,
+  onOpen,
+  onDelete,
+}: {
+  session: WorkoutSession;
+  onOpen: () => void;
+  onDelete?: () => void;
+}) {
+  const { styles } = useThemeStyles();
+  const best = session.exercises
+    .map(
+      (exercise) =>
+        `${exercise.name}${
+          bestSet(exercise.sets)
+            ? ` · ${displayNumber(bestSet(exercise.sets)?.weight)} × ${bestSet(exercise.sets)?.reps}`
+            : ""
+        }`,
+    )
+    .join(" · ");
+  const context = [
+    session.energyRating === null ? null : `Energía ${session.energyRating}/5`,
+    session.sleepHours === null
+      ? null
+      : `${displayNumber(session.sleepHours)} h sueño`,
+    session.waterMl === null ? null : `${session.waterMl} ml agua`,
+    session.supplements ? `Suplementos: ${session.supplements}` : null,
+    session.discomfortNotes ? "Molestias anotadas" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <Pressable onPress={onOpen} style={styles.sessionCard}>
+      <View style={styles.cardTopRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.exerciseName}>{session.name}</Text>
+          <Text style={styles.metaText}>
+            #{session.sessionNumber} · {formatDate(session.date)} ·{" "}
+            {sessionDuration(session)} ·{" "}
+            {session.exercises.reduce(
+              (sum, exercise) => sum + exercise.sets.length,
+              0,
+            )}{" "}
+            series
+          </Text>
+        </View>
+        {onDelete ? (
+          <Pressable
+            onPress={(event) => {
+              event.stopPropagation();
+              onDelete();
+            }}>
+            <Text style={styles.removeSetText}>×</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {best ? <Text style={styles.sessionSummary}>{best}</Text> : null}
+      {context ? (
+        <Text numberOfLines={2} style={styles.sessionContext}>
+          {context}
+        </Text>
+      ) : null}
+      {session.conclusions ? (
+        <Text style={styles.sessionNotes}>“{session.conclusions}”</Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+export function EmptyState({ title, text }: { title: string; text: string }) {
+  const { styles } = useThemeStyles();
+  return (
+    <View style={styles.emptyState}>
+      <Text style={styles.emptyIcon}>＋</Text>
+      <Text style={styles.cardTitle}>{title}</Text>
+      <Text style={styles.bodyText}>{text}</Text>
+    </View>
+  );
+}
+
+export function RoutineExerciseList({ routine }: { routine: Routine }) {
+  const { styles } = useThemeStyles();
+  const {
+    saveRoutineOrder,
+    openExercise,
+    clearExerciseGrouping,
+    openExerciseGrouping,
+  } = useWorkout();
+
+  return (
+    <View style={{ marginTop: 20 }}>
+      <Text style={styles.fieldLabel}>Ejercicios de la rutina</Text>
+      {routine.exercises.length ? (
+        <NestableDraggableFlatList
+          data={routine.exercises}
+          keyExtractor={(exercise) => exercise.id}
+          scrollEnabled={false}
+          activationDistance={5}
+          onDragEnd={({ data }) =>
+            void saveRoutineOrder({ ...routine, exercises: data })
+          }
+          renderItem={({ item: exercise, drag, isActive }) => {
+            const groupId = exercise.groupId;
+            return (
+              <View
+                style={[
+                  styles.exerciseSummary,
+                  isActive && styles.draggingExercise,
+                ]}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Mantén para reordenar ${exercise.name}`}
+                  onLongPress={drag}
+                  delayLongPress={180}
+                  style={styles.dragHandle}>
+                  <Text style={styles.dragHandleText}>≡</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.exerciseSummaryMain}
+                  onPress={() => openExercise(routine.id, exercise)}>
+                  <Text style={styles.exerciseName}>{exercise.name}</Text>
+                  <Text style={styles.metaText}>
+                    {exercise.targetSets} × {exercise.minReps}–
+                    {exercise.maxReps} · RIR {exercise.targetRir} ·{" "}
+                    {exercise.restSeconds}s
+                  </Text>
+                  {exercise.groupType ? (
+                    <Text style={styles.groupBadgeText}>
+                      {exerciseGroupLabel(
+                        routine.exercises,
+                        exercise,
+                      )?.toLocaleUpperCase("es")}
+                    </Text>
+                  ) : null}
+                </Pressable>
+                {groupId ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Quitar ejercicio del grupo"
+                    onPress={() =>
+                      void clearExerciseGrouping(routine, groupId)
+                    }
+                    style={styles.groupRemoveButton}>
+                    <Text style={styles.groupRemoveText}>×</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Editar ${exercise.name}`}
+                  onPress={() => openExercise(routine.id, exercise)}>
+                  <Text style={styles.chevron}>›</Text>
+                </Pressable>
+              </View>
+            );
+          }}
+        />
+      ) : (
+        <Text style={styles.emptyRoutineText}>
+          Añade ejercicios y mantenlos presionados para cambiar su orden.
+        </Text>
+      )}
+      <View style={styles.buttonRow}>
+        <Button
+          title="+ Ejercicio"
+          variant="secondary"
+          small
+          onPress={() => openExercise(routine.id)}
+        />
+        <Button
+          title="Superset / circuito"
+          variant="secondary"
+          small
+          onPress={() => openExerciseGrouping(routine)}
+          disabled={routine.exercises.length < 2}
+        />
+      </View>
+    </View>
+  );
+}
