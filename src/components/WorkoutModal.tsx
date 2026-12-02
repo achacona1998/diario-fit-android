@@ -461,7 +461,7 @@ function renderModal() {
     return (
       <Modal
         visible={isVisible}
-        animationType="slide"
+        animationType="fade"
         transparent
         onRequestClose={() =>
           modal === "library" ? closeExerciseLibrary() : setModal(null)
@@ -475,12 +475,8 @@ function renderModal() {
             style={StyleSheet.absoluteFill}
           />
           <View
-            style={[
-              styles.modalSheet,
-              { backgroundColor: currentColors.paper + "E6" },
-            ]}>
+            style={styles.modalSheet}>
             <View style={styles.modalTop}>
-              <View style={styles.modalHandle} />
               <Pressable
                 style={styles.modalCloseContainer}
                 hitSlop={15}

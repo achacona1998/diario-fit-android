@@ -8,7 +8,9 @@
       "android"
     ],
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#101318",
+    "primaryColor": "#101318",
     "android": {
       "package": "com.diariofit.app",
       "versionCode": 2,
