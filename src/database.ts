@@ -1280,6 +1280,7 @@ export async function updateSessionHeader(
 export async function addWorkoutSet(
   sessionExerciseId: string,
   restSeconds: number,
+  initialWeight: number | null = null,
 ): Promise<void> {
   const db = await getDatabase();
   const row = await db.getFirstAsync<{ next: number }>(
@@ -1287,10 +1288,15 @@ export async function addWorkoutSet(
     sessionExerciseId,
   );
   await db.runAsync(
-    "INSERT INTO workout_sets (id, session_exercise_id, set_number, rest_seconds) VALUES (?, ?, ?, ?)",
+    "INSERT INTO workout_sets (id, session_exercise_id, set_number, weight, rest_seconds) VALUES (?, ?, ?, ?, ?)",
     createId(),
     sessionExerciseId,
     row?.next || 1,
+    initialWeight !== null &&
+      Number.isFinite(initialWeight) &&
+      initialWeight >= 0
+      ? initialWeight
+      : null,
     restSeconds,
   );
 }

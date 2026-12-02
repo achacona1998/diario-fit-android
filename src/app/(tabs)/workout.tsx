@@ -1,7 +1,16 @@
 import { Card, Field, Button } from "../../components/ui";
 import { useThemeStyles } from "../../hooks/useTheme";
 import { Alert, Pressable, Text, TextInput, View } from "react-native";
-import { ENERGY_LEVELS, formatDate, weekdayName, displayNumber, formatDuration, bestSet, exerciseGroupLabel } from "../../utils/workout";
+import {
+  ENERGY_LEVELS,
+  findPreviousExercise,
+  formatDate,
+  weekdayName,
+  displayNumber,
+  formatDuration,
+  bestSet,
+  exerciseGroupLabel,
+} from "../../utils/workout";
 import { SetLine, EmptyState } from "../../components/WorkoutParts";
 import { useWorkout } from "../../hooks/useWorkout";
 import ScreenHeader from "../../components/ScreenHeader";
@@ -183,59 +192,64 @@ function renderWorkout() {
           />
         )}
         {active.exercises.map((exercise, exerciseIndex) => {
-          const previousExercise = sessions
-            .flatMap((session) => session.exercises)
-            .find(
-              (item) =>
-                (exercise.libraryExerciseId &&
-                  item.libraryExerciseId === exercise.libraryExerciseId) ||
-                item.name.trim().toLocaleLowerCase("es") ===
-                  exercise.name.trim().toLocaleLowerCase("es"),
-            );
+          const previous = findPreviousExercise(exercise, sessions);
+          const previousExercise = previous?.exercise;
           const previousSets =
             previousExercise?.sets.filter(
               (set) => set.weight !== null && set.reps !== null,
             ) || [];
-          const previousDate = sessions.find((session) =>
-            session.exercises.some(
-              (item) =>
-                (exercise.libraryExerciseId &&
-                  item.libraryExerciseId === exercise.libraryExerciseId) ||
-                item.name.trim().toLocaleLowerCase("es") ===
-                  exercise.name.trim().toLocaleLowerCase("es"),
-            ),
-          )?.date;
+          const previousDate = previous?.session.date;
           const previousTargetSets = previousSets.slice(0, exercise.targetSets);
           const previousBest = bestSet(previousSets);
           const enoughSets = previousTargetSets.length >= exercise.targetSets;
           const allRirRecorded =
             enoughSets && previousTargetSets.every((set) => set.rir !== null);
-          const allAtTopOfRange =
+          const allAtRepMaximum =
             enoughSets &&
             previousTargetSets.every(
               (set) =>
                 set.reps !== null &&
-                set.reps >= exercise.maxReps &&
-                set.rir !== null &&
-                set.rir >= exercise.targetRir,
+                set.reps >= exercise.maxReps,
             );
+          const allAboveRirTarget =
+            enoughSets &&
+            previousTargetSets.every(
+              (set) =>
+                set.rir !== null && set.rir > exercise.targetRir,
+            );
+          const allAtTopOfRange = allAtRepMaximum && allAboveRirTarget;
           const belowRirTarget = previousTargetSets.some(
             (set) => set.rir !== null && set.rir < exercise.targetRir,
           );
+          const equipment = (exercise.equipment || "").trim();
+          const bodyweightExercise =
+            /^(peso corporal|peso propio|bodyweight)\b/i.test(equipment) ||
+            /\b(peso corporal|peso propio|bodyweight)\b/i.test(
+              exercise.name,
+            );
+          const previousBestWeight = previousBest?.weight;
           const suggestedWeight =
-            (previousBest?.weight || 0) + (weightUnit === "kg" ? 2.5 : 5);
+            typeof previousBestWeight === "number" &&
+            previousBestWeight > 0 &&
+            !bodyweightExercise
+              ? previousBestWeight + (weightUnit === "kg" ? 1.25 : 2.5)
+              : null;
           const suggestion =
             previousSets.length === 0
               ? "Sin historial previo. Registra una carga inicial; la app no cambiará el peso automáticamente."
-              : allAtTopOfRange
-                ? `Propuesta: ${displayNumber(suggestedWeight)} ${weightUnit}. Motivo: completaste ${exercise.targetSets}/${exercise.targetSets} series en ${exercise.maxReps} reps o más y con RIR igual o superior a ${exercise.targetRir}.`
+              : allAtTopOfRange && suggestedWeight !== null
+                ? `Propuesta: ${displayNumber(suggestedWeight, 2)} ${weightUnit}. Motivo: completaste ${exercise.targetSets}/${exercise.targetSets} series en ${exercise.maxReps} reps o más y con RIR superior a ${exercise.targetRir}.`
                 : !enoughSets
                   ? `Propuesta: mantén ${displayNumber(previousBest?.weight)} ${weightUnit}. Motivo: solo hay ${previousTargetSets.length}/${exercise.targetSets} series completas para comparar.`
                   : belowRirTarget
                     ? `Propuesta: mantén ${displayNumber(previousBest?.weight)} ${weightUnit} y prioriza técnica y recuperación. Motivo: alguna serie quedó por debajo del RIR objetivo (${exercise.targetRir}).`
                     : !allRirRecorded
                       ? `Propuesta: mantén ${displayNumber(previousBest?.weight)} ${weightUnit}. Motivo: falta registrar el RIR de alguna serie; completa ese dato para valorar una subida.`
-                      : `Propuesta: mantén ${displayNumber(previousBest?.weight)} ${weightUnit} e intenta acercarte a ${exercise.maxReps} reps por serie manteniendo el RIR objetivo (${exercise.targetRir}).`;
+                      : allAtTopOfRange
+                        ? "Llegaste al máximo del rango, pero no se propone subir una carga nula o de peso corporal. Progresa con repeticiones o dificultad."
+                        : allAtRepMaximum
+                          ? `Alcanzaste ${exercise.maxReps} reps, pero el RIR no superó el objetivo (${exercise.targetRir}); mantén la carga.`
+                          : `Propuesta: mantén ${displayNumber(previousBest?.weight)} ${weightUnit} e intenta acercarte a ${exercise.maxReps} reps por serie manteniendo el RIR objetivo (${exercise.targetRir}).`;
           return (
             <Card key={exercise.id} style={styles.exerciseCard}>
               <View style={styles.cardTopRow}>

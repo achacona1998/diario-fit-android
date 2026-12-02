@@ -116,3 +116,11 @@ La app ya usa Expo Router, pantallas separadas y un `WorkoutProvider` para el es
 - Los avisos de entrenamiento siguen los días y la hora local elegidos en Ajustes; su texto recuerda también hidratarse. Los canales Android se crean antes de pedir el permiso de notificaciones.
 - No se añadió `expo-task-manager`: no hace falta ejecutar una tarea periódica para un temporizador corto; la fecha límite y el programador nativo cubren el caso sin mantener un proceso de fondo activo.
 - Validado con `npx tsc --noEmit` y `npx expo export --platform android`. `npm run lint` termina correctamente con una advertencia preexistente sobre la dependencia `refresh` del efecto de inicio en `WorkoutContext.tsx`. Pendiente de comprobación en un dispositivo Android físico.
+
+### Fase 10: analíticas y sobrecarga progresiva
+
+- La gráfica histórica por ejercicio ya incluía tonelaje (`peso × repeticiones`), comparativa con la sesión anterior y filtros de semana, mes y rango personalizado; se conserva sin duplicar esa interfaz.
+- Las series planificadas ya copiaban el historial al iniciar una sesión. Las series añadidas ahora precargan el último peso de la sesión actual o, si no hay uno, el de la sesión anterior comparable; el peso queda editable y no se cambian automáticamente las repeticiones ni el RIR.
+- La propuesta de aumento es conservadora: requiere que todas las series objetivo alcancen el máximo del rango y superen el RIR objetivo. Sugiere `+1,25 kg` o `+2,5 lb`, sin aplicar el cambio automáticamente.
+- No propone aumentos cuando la carga registrada es nula/cero o el ejercicio está identificado explícitamente como peso corporal. Si faltan series o datos de RIR, explica por qué mantiene la carga.
+- Validado con `npx tsc --noEmit` y `npx expo export --platform android`. `npm run lint` termina correctamente con la misma advertencia preexistente sobre `refresh`. Pendiente de comprobación en un dispositivo Android físico.

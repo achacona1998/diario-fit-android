@@ -21,7 +21,7 @@ import {
 } from "../database";
 import {
   EMPTY_HEADER, MEASURE_FIELDS, csvRow, displayNumber, escapeHtml,
-  formatDate, isValidDateInput, localDateString, makeId, parseNullable,
+  findPreviousExercise, formatDate, isValidDateInput, localDateString, makeId, parseNullable,
   parseOptionalDecimal, sessionDuration, type HeaderDefaults, type ModalKind, type ProgressMetric,
   type ProgressRange, type Screen
 } from "../utils/workout";
@@ -1770,8 +1770,24 @@ async function chooseBackup() {
   }
 
 async function addSet(exercise: WorkoutSession["exercises"][number]) {
+    const previousCurrentWeight = [...exercise.sets]
+      .reverse()
+      .find((set) => set.weight !== null)?.weight;
+    const nextSetNumber =
+      Math.max(0, ...exercise.sets.map((set) => set.setNumber)) + 1;
+    const previousExercise = findPreviousExercise(exercise, sessions)?.exercise;
+    const previousHistoricalWeight =
+      previousExercise?.sets.find(
+        (set) =>
+          set.setNumber === nextSetNumber && set.weight !== null,
+      )?.weight ??
+      previousExercise?.sets
+        .filter((set) => set.weight !== null)
+        .at(-1)?.weight;
+    const initialWeight =
+      previousCurrentWeight ?? previousHistoricalWeight ?? null;
     await run(
-      () => addWorkoutSet(exercise.id, exercise.restSeconds),
+      () => addWorkoutSet(exercise.id, exercise.restSeconds, initialWeight),
       "Serie añadida.",
     );
   }

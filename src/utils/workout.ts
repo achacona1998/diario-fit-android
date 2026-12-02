@@ -1,4 +1,10 @@
-import type { ExerciseTemplate, Measurement, WorkoutSession, WorkoutSet } from "../database";
+import type {
+  ExerciseTemplate,
+  Measurement,
+  WorkoutExercise,
+  WorkoutSession,
+  WorkoutSet,
+} from "../database";
 
 export type Screen =
   | "Inicio"
@@ -173,6 +179,23 @@ export function bestSet(sets: WorkoutSet[]): WorkoutSet | null {
         return set;
       return best;
     }, null);
+}
+
+export function findPreviousExercise(
+  exercise: WorkoutExercise,
+  sessions: WorkoutSession[],
+): { exercise: WorkoutExercise; session: WorkoutSession } | null {
+  const exerciseName = exercise.name.trim().toLocaleLowerCase("es");
+  for (const session of sessions) {
+    const previousExercise = session.exercises.find(
+      (item) =>
+        (exercise.libraryExerciseId &&
+          item.libraryExerciseId === exercise.libraryExerciseId) ||
+        item.name.trim().toLocaleLowerCase("es") === exerciseName,
+    );
+    if (previousExercise) return { exercise: previousExercise, session };
+  }
+  return null;
 }
 
 export function exerciseGroupLabel(
