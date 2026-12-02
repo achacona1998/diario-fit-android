@@ -97,7 +97,7 @@ function renderSettings() {
               value={reminderEnabled}
               onValueChange={(value) => {
                 setReminderEnabled(value);
-                void saveReminders(value);
+                void run(() => saveReminders(value));
               }}
               trackColor={{ true: currentColors.green }}
             />
@@ -142,7 +142,9 @@ function renderSettings() {
           <Button
             title="Guardar horario"
             variant="secondary"
-            onPress={() => void saveReminders(reminderEnabled, reminderTime)}
+            onPress={() =>
+              void run(() => saveReminders(reminderEnabled, reminderTime))
+            }
           />
         </Card>
         <Card>

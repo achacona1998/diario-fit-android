@@ -108,3 +108,11 @@ La app ya usa Expo Router, pantallas separadas y un `WorkoutProvider` para el es
 - Las marcas se muestran con una etiqueta neutral. Los registros de auditoría siguen sin exponerse en la interfaz.
 - La pantalla de historial todavía no permite editar sesiones completadas, por lo que tampoco ofrece una acción de edición histórica que haya que ocultar.
 - Validado con TypeScript, ESLint y exportación Android.
+
+### Fase 9: temporizador en segundo plano y notificaciones
+
+- El temporizador usa una fecha límite absoluta guardada en `app_settings`; al volver a primer plano y al reiniciar la app, recalcula el tiempo restante en vez de depender de que un intervalo JavaScript siga ejecutándose.
+- El aviso de descanso se programa como notificación local nativa. `+30s` cancela y reemplaza el aviso, mientras que “Saltar”, terminar la sesión y restaurar una copia cancelan el temporizador y su notificación.
+- Los avisos de entrenamiento siguen los días y la hora local elegidos en Ajustes; su texto recuerda también hidratarse. Los canales Android se crean antes de pedir el permiso de notificaciones.
+- No se añadió `expo-task-manager`: no hace falta ejecutar una tarea periódica para un temporizador corto; la fecha límite y el programador nativo cubren el caso sin mantener un proceso de fondo activo.
+- Validado con `npx tsc --noEmit` y `npx expo export --platform android`. `npm run lint` termina correctamente con una advertencia preexistente sobre la dependencia `refresh` del efecto de inicio en `WorkoutContext.tsx`. Pendiente de comprobación en un dispositivo Android físico.

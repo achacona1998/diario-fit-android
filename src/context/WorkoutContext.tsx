@@ -205,6 +205,9 @@ const [sessionContextExpanded, setSessionContextExpanded] = useState(true);
 const [sessionContextError, setSessionContextError] = useState("");
 
 const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
+const restEndAtRef = useRef<number | null>(null);
+const restNotificationIdRef = useRef<string | null>(null);
+const restTimerRestoredRef = useRef(false);
 
 const [, setElapsedMinuteTick] = useState(0);
 
@@ -330,6 +333,8 @@ async function refresh() {
     );
     setActive(current);
     setSettings(savedSettings);
+    if (!restTimerRestoredRef.current)
+      await restoreRestTimer(savedSettings.rest_timer || "");
     const profile = JSON.parse(savedSettings.profile || "null") as {
       name?: unknown;
       trainingDays?: unknown;
@@ -560,17 +565,32 @@ useEffect(() => {
 
 useEffect(() => {
     if (secondsRemaining === null) return;
-    const timer = setInterval(() => {
-      setSecondsRemaining((value) => {
-        if (value === null || value <= 1) {
-          clearInterval(timer);
-          if (value !== null)
-            notify("Descanso terminado. ¡A por la siguiente serie!");
-          return null;
-        }
-        return value - 1;
-      });
-    }, 1000);
+    const updateRemaining = () => {
+      const endAt = restEndAtRef.current;
+      if (endAt === null) {
+        setSecondsRemaining(null);
+        return;
+      }
+      const remaining = Math.ceil((endAt - Date.now()) / 1000);
+      if (remaining <= 0) {
+        restEndAtRef.current = null;
+        restNotificationIdRef.current = null;
+        setSecondsRemaining(null);
+        void setSetting("rest_timer", "").catch((caught: unknown) =>
+          Alert.alert(
+            "Temporizador",
+            caught instanceof Error
+              ? `El descanso terminó, pero no se pudo limpiar su estado: ${caught.message}`
+              : "El descanso terminó, pero no se pudo limpiar su estado.",
+          ),
+        );
+        notify("Descanso terminado. ¡A por la siguiente serie!");
+        return;
+      }
+      setSecondsRemaining(remaining);
+    };
+    updateRemaining();
+    const timer = setInterval(updateRemaining, 1000);
     return () => clearInterval(timer);
   }, [secondsRemaining]);
 
@@ -1070,6 +1090,217 @@ async function copyPreviousSet(set: WorkoutSet, previous: WorkoutSet) {
     notify(`Serie ${set.setNumber} copiada.`);
   }
 
+async function cancelScheduledRestNotifications(knownId: string | null) {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const pending = scheduled.filter(
+      (item) =>
+        item.content.data?.category === "rest" ||
+        (knownId !== null && item.identifier === knownId),
+    );
+    await Promise.all(
+      pending.map((item) =>
+        Notifications.cancelScheduledNotificationAsync(item.identifier),
+      ),
+    );
+  }
+
+async function clearRestTimer(cancelNotification: boolean) {
+    const notificationId = restNotificationIdRef.current;
+    restEndAtRef.current = null;
+    restNotificationIdRef.current = null;
+    setSecondsRemaining(null);
+    const errors: string[] = [];
+    if (cancelNotification) {
+      try {
+        await cancelScheduledRestNotifications(notificationId);
+      } catch (caught) {
+        errors.push(
+          caught instanceof Error
+            ? `No se pudo cancelar el aviso: ${caught.message}`
+            : "No se pudo cancelar el aviso.",
+        );
+      }
+    }
+    try {
+      await setSetting("rest_timer", "");
+    } catch (caught) {
+      errors.push(
+        caught instanceof Error
+          ? `No se pudo guardar el estado del temporizador: ${caught.message}`
+          : "No se pudo guardar el estado del temporizador.",
+      );
+    }
+    if (errors.length)
+      Alert.alert("Temporizador", errors.join("\n"));
+  }
+
+async function cancelRestTimer() {
+    await clearRestTimer(true);
+  }
+
+async function scheduleRestNotification(
+    endAt: number,
+    allowPermissionRequest = true,
+  ): Promise<string | null> {
+    await Notifications.setNotificationChannelAsync("rest", {
+      name: "Descanso de series",
+      importance: AndroidImportance.MAX,
+      sound: "default",
+    });
+    const permissions = await Notifications.getPermissionsAsync();
+    if (!permissions.granted) {
+      if (!allowPermissionRequest || !permissions.canAskAgain) return null;
+      if (!(await requestNotificationPermission())) return null;
+    }
+    const seconds = Math.ceil((endAt - Date.now()) / 1000);
+    if (seconds <= 0) return null;
+    return Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Diario Fit",
+        body: "Terminó tu descanso. ¡A por la siguiente serie!",
+        data: { category: "rest", endAt },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds,
+        channelId: "rest",
+      },
+    });
+  }
+
+async function setRestTimerDeadline(endAt: number) {
+    const remaining = Math.ceil((endAt - Date.now()) / 1000);
+    if (!Number.isFinite(endAt) || remaining <= 0) {
+      await cancelRestTimer();
+      return;
+    }
+    const previousNotificationId = restNotificationIdRef.current;
+    restEndAtRef.current = endAt;
+    restNotificationIdRef.current = null;
+    setSecondsRemaining(remaining);
+    try {
+      await cancelScheduledRestNotifications(previousNotificationId);
+    } catch {
+      notify("No se pudo cancelar un aviso de descanso anterior.");
+    }
+    let notificationId: string | null = null;
+    let notificationFailed = false;
+    try {
+      notificationId = await scheduleRestNotification(endAt);
+    } catch {
+      notificationFailed = true;
+      notify("El temporizador está activo, pero no se pudo programar el aviso.");
+    }
+    restNotificationIdRef.current = notificationId;
+    try {
+      await setSetting(
+        "rest_timer",
+        JSON.stringify({ endsAt: endAt, notificationId }),
+      );
+    } catch (caught) {
+      Alert.alert(
+        "Temporizador",
+        caught instanceof Error
+          ? `El descanso está activo, pero no se pudo guardar para restaurarlo al abrir la app: ${caught.message}`
+          : "El descanso está activo, pero no se pudo guardar para restaurarlo al abrir la app.",
+      );
+    }
+    if (!notificationId && !notificationFailed)
+      notify(
+        "Descanso iniciado. Activa las notificaciones para recibir el aviso al terminar.",
+      );
+  }
+
+async function startRestTimer(seconds: number) {
+    const duration = Number.isFinite(seconds) ? Math.max(0, Math.ceil(seconds)) : 0;
+    if (duration <= 0) {
+      await cancelRestTimer();
+      return;
+    }
+    await setRestTimerDeadline(Date.now() + duration * 1000);
+  }
+
+async function extendRestTimer(seconds: number) {
+    const currentEndAt = restEndAtRef.current;
+    if (currentEndAt === null || !Number.isFinite(seconds) || seconds <= 0)
+      return;
+    await setRestTimerDeadline(
+      Math.max(currentEndAt, Date.now()) + Math.ceil(seconds) * 1000,
+    );
+  }
+
+async function restoreRestTimer(value: string) {
+    if (restTimerRestoredRef.current || !value) {
+      restTimerRestoredRef.current = true;
+      return;
+    }
+    restTimerRestoredRef.current = true;
+    let parsed: { endsAt?: unknown; notificationId?: unknown } | null = null;
+    try {
+      const candidate: unknown = JSON.parse(value);
+      if (typeof candidate === "object" && candidate !== null)
+        parsed = candidate as { endsAt?: unknown; notificationId?: unknown };
+    } catch {
+      parsed = null;
+    }
+    if (
+      !parsed ||
+      typeof parsed.endsAt !== "number" ||
+      !Number.isFinite(parsed.endsAt)
+    ) {
+      await cancelRestTimer();
+      Alert.alert(
+        "Temporizador",
+        "El estado guardado del descanso no es válido y se ha limpiado.",
+      );
+      return;
+    }
+    const notificationId =
+      typeof parsed.notificationId === "string"
+        ? parsed.notificationId
+        : null;
+    if (parsed.endsAt <= Date.now()) {
+      restNotificationIdRef.current = notificationId;
+      await cancelRestTimer();
+      return;
+    }
+    restEndAtRef.current = parsed.endsAt;
+    restNotificationIdRef.current = notificationId;
+    setSecondsRemaining(Math.ceil((parsed.endsAt - Date.now()) / 1000));
+    try {
+      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      const existing = scheduled.find(
+        (item) =>
+          (notificationId !== null && item.identifier === notificationId) ||
+          (item.content.data?.category === "rest" &&
+            Number(item.content.data.endAt) === parsed?.endsAt),
+      );
+      let restoredNotificationId = existing?.identifier ?? null;
+      if (!existing) {
+        await cancelScheduledRestNotifications(notificationId);
+        restoredNotificationId = await scheduleRestNotification(
+          parsed.endsAt,
+          false,
+        );
+      }
+      restNotificationIdRef.current = restoredNotificationId;
+      await setSetting(
+        "rest_timer",
+        JSON.stringify({
+          endsAt: parsed.endsAt,
+          notificationId: restoredNotificationId,
+        }),
+      );
+    } catch (caught) {
+      Alert.alert(
+        "Temporizador restaurado",
+        caught instanceof Error
+          ? `La cuenta atrás continúa, pero no se pudo sincronizar el aviso: ${caught.message}`
+          : "La cuenta atrás continúa, pero no se pudo sincronizar el aviso.",
+      );
+    }
+  }
+
 async function completeSet(set: WorkoutSet) {
     if (set.reps === null || set.reps < 1 || set.weight === null) {
       notify(
@@ -1077,38 +1308,10 @@ async function completeSet(set: WorkoutSet) {
       );
       return;
     }
-    setSecondsRemaining(set.restSeconds);
-    try {
-      await Notifications.setNotificationChannelAsync("rest", {
-        name: "Descanso de series",
-        importance: AndroidImportance.MAX,
-        sound: "default",
-      });
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: "Diario Fit",
-          body: "Terminó tu descanso. ¡A por la siguiente serie!",
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-          seconds: set.restSeconds,
-          channelId: "rest",
-        },
-      });
-    } catch {
-      notify("Temporizador iniciado; el aviso del sistema no está disponible.");
-    }
+    await startRestTimer(set.restSeconds);
   }
 
 async function requestNotificationPermission() {
-    const permission = await Notifications.requestPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(
-        "Permiso pendiente",
-        "Android no concedió las notificaciones. Puedes habilitarlas después en Ajustes del teléfono.",
-      );
-      return false;
-    }
     await Notifications.setNotificationChannelAsync("rest", {
       name: "Descanso de series",
       importance: AndroidImportance.MAX,
@@ -1118,6 +1321,23 @@ async function requestNotificationPermission() {
       name: "Entrenamientos",
       importance: AndroidImportance.DEFAULT,
     });
+    const currentPermission = await Notifications.getPermissionsAsync();
+    if (currentPermission.granted) return true;
+    if (!currentPermission.canAskAgain) {
+      Alert.alert(
+        "Permiso pendiente",
+        "Android no concedió las notificaciones. Puedes habilitarlas después en Ajustes del teléfono.",
+      );
+      return false;
+    }
+    const permission = await Notifications.requestPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        "Permiso pendiente",
+        "Android no concedió las notificaciones. Puedes habilitarlas después en Ajustes del teléfono.",
+      );
+      return false;
+    }
     return true;
   }
 
@@ -1148,7 +1368,7 @@ async function synchronizeTrainingReminders(reminder: {
       await Notifications.scheduleNotificationAsync({
         content: {
           title: "Diario Fit",
-          body: "Hoy toca entrenar. Tu rutina te espera.",
+          body: "Hoy toca entrenar. Tu rutina te espera; recuerda hidratarte.",
           data: { category: "training" },
         },
         trigger: {
@@ -1175,11 +1395,13 @@ async function saveReminders(
       throw new Error("Indica una hora válida en formato HH:MM.");
     if (enabled && !(await requestNotificationPermission())) {
       setReminderEnabled(false);
+      reminder.enabled = false;
+      await synchronizeTrainingReminders(reminder);
+      await setSetting("reminder", JSON.stringify(reminder));
       return;
     }
     await synchronizeTrainingReminders(reminder);
     await setSetting("reminder", JSON.stringify(reminder));
-    await refresh();
   }
 
 async function completeWorkout() {
@@ -1201,8 +1423,8 @@ async function completeWorkout() {
       await updateSessionContext(active.id, context);
       await updateSessionNotes(active.id, "", conclusion);
       await finishSession(active.id);
+      await cancelRestTimer();
       setConclusion("");
-      setSecondsRemaining(null);
       navigateTo("Inicio");
     }, "Sesión completada y guardada.");
   }
@@ -1525,6 +1747,7 @@ async function chooseBackup() {
           onPress: () =>
             void run(async () => {
               await importDatabaseBackup(content);
+              await cancelRestTimer();
               const restoredSettings = await getSettings();
               const restoredReminder = JSON.parse(
                 restoredSettings.reminder || '{"enabled":false}',
@@ -1737,7 +1960,6 @@ async function addFreeExercise() {
       sessionContextError,
       setSessionContextError,
       secondsRemaining,
-      setSecondsRemaining,
       setElapsedMinuteTick,
       undoSetSnapshot,
       setUndoSetSnapshot,
@@ -1789,6 +2011,8 @@ async function addFreeExercise() {
       undoSetRemoval,
       copyPreviousSet,
       completeSet,
+      extendRestTimer,
+      cancelRestTimer,
       requestNotificationPermission,
       synchronizeTrainingReminders,
       saveReminders,

@@ -31,7 +31,8 @@ function WorkoutShell() {
     setError,
     refresh,
     secondsRemaining,
-    setSecondsRemaining,
+    extendRestTimer,
+    cancelRestTimer,
     toast,
     undoSetSnapshot,
     undoSetRemoval,
@@ -100,16 +101,14 @@ function WorkoutShell() {
                 accessibilityRole="button"
                 accessibilityLabel="Añadir 30 segundos de descanso"
                 style={styles.restDockButton}
-                onPress={() =>
-                  setSecondsRemaining((value) => (value || 0) + 30)
-                }>
+                onPress={() => void extendRestTimer(30)}>
                 <Text style={styles.restDockButtonText}>+30s</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Saltar descanso"
                 style={styles.restDockSkip}
-                onPress={() => setSecondsRemaining(null)}>
+                onPress={() => void cancelRestTimer()}>
                 <Text style={styles.restDockSkipText}>Saltar</Text>
               </Pressable>
             </View>
