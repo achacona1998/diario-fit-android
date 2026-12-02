@@ -1,7 +1,8 @@
 import { Card, Field, Button } from "../components/ui";
 import { useThemeStyles } from "../hooks/useTheme";
 import { Alert, Pressable, Switch, Text, View } from "react-native";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import * as LocalAuthentication from "expo-local-authentication";
 import Constants from "expo-constants";
 import { WEEKDAYS } from "../utils/workout";
 import { useWorkout } from "../hooks/useWorkout";
@@ -9,8 +10,11 @@ import ScreenHeader from "../components/ScreenHeader";
 import ScreenContainer from "../components/ScreenContainer";
 
 export default function SettingsScreen() {
-  const { settings, profileName, setProfileName, profileTrainingDays, setProfileTrainingDays, reminderEnabled, setReminderEnabled, reminderTime, setReminderTime, headerDefaults, setHeaderDefaults, weightUnit, lengthUnit, run, saveProfile, saveReminders, exportBackup, exportSessionsCsv, exportMeasurementsCsv, exportPdfReport, chooseBackup, persistSetting, togglePresentationMode } = useWorkout();
+  const { settings, profileName, setProfileName, profileTrainingDays, setProfileTrainingDays, reminderEnabled, setReminderEnabled, reminderTime, setReminderTime, headerDefaults, setHeaderDefaults, weightUnit, lengthUnit, run, saveProfile, saveReminders, exportBackup, exportEncryptedBackup, exportSessionsCsv, exportMeasurementsCsv, exportPdfReport, chooseBackup, persistSetting, togglePresentationMode } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
+  const [backupPassphrase, setBackupPassphrase] = useState("");
+  const [backupPassphraseConfirm, setBackupPassphraseConfirm] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);
   const versionTaps = useRef(0);
   const lastVersionTap = useRef(0);
   const appVersion = Constants.expoConfig?.version ?? "1.0.0";
@@ -56,6 +60,9 @@ function renderSettings() {
               return (
                 <Pressable
                   key={day.index}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isSelected }}
+                  accessibilityLabel={`Entrenar ${day.title}`}
                   style={[styles.dayChip, isSelected && styles.dayChipSelected]}
                   onPress={() =>
                     setProfileTrainingDays((days) =>
@@ -94,6 +101,7 @@ function renderSettings() {
               </Text>
             </View>
             <Switch
+              accessibilityLabel="Avisos locales de entrenamiento"
               value={reminderEnabled}
               onValueChange={(value) => {
                 setReminderEnabled(value);
@@ -114,6 +122,9 @@ function renderSettings() {
               return (
                 <Pressable
                   key={day.index}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isSelected }}
+                  accessibilityLabel={`Recordatorio ${day.title}`}
                   style={[styles.dayChip, isSelected && styles.dayChipSelected]}
                   onPress={() => {
                     const nextDays = isSelected
@@ -216,6 +227,34 @@ function renderSettings() {
             La base de datos SQLite está dentro del almacenamiento privado de
             Android. No hay cuenta ni sincronización en la nube.
           </Text>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.exerciseName}>Bloqueo biométrico</Text>
+              <Text style={styles.metaText}>
+                Solicita autenticación al volver a Diario Fit desde segundo plano.
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Activar bloqueo biométrico de Diario Fit"
+              value={settings.app_lock_enabled === "true"}
+              onValueChange={(enabled) =>
+                void run(async () => {
+                  if (enabled) {
+                    if (
+                      !(await LocalAuthentication.hasHardwareAsync()) ||
+                      !(await LocalAuthentication.isEnrolledAsync())
+                    ) {
+                      throw new Error(
+                        "Configura primero una huella o método biométrico en el dispositivo.",
+                      );
+                    }
+                  }
+                  await persistSetting("app_lock_enabled", String(enabled));
+                }, enabled ? "Bloqueo biométrico activado." : "Bloqueo desactivado.")
+              }
+              trackColor={{ true: currentColors.green }}
+            />
+          </View>
           <Text style={styles.metaText}>
             Unidades actuales: {weightUnit} y {lengthUnit}.
           </Text>
@@ -225,14 +264,46 @@ function renderSettings() {
           <Text style={styles.bodyText}>
             El JSON conserva tus datos, ajustes y auditoría de cambios para
             restaurarlos. Las copias anteriores a la versión 5 no incluyen la
-            auditoría; el archivo JSON no está cifrado. Los CSV exportan el
-            historial completo y el PDF resume las 50 sesiones y 12 medidas más
-            recientes.
+            auditoría. La copia JSON normal no está cifrada. Para compartir una
+            copia con más privacidad, usa el cifrado con una frase propia de al
+            menos 12 caracteres. La frase no se guarda: sin ella no podrás
+            restaurar la copia cifrada.
           </Text>
+          <Field
+            label="Frase para cifrar o restaurar"
+            value={backupPassphrase}
+            onChangeText={setBackupPassphrase}
+            secureTextEntry
+            placeholder="Al menos 12 caracteres"
+          />
+          <Field
+            label="Confirmar frase al exportar"
+            value={backupPassphraseConfirm}
+            onChangeText={setBackupPassphraseConfirm}
+            secureTextEntry
+            placeholder="Repite la frase"
+          />
           <Button
             title="Exportar copia JSON"
             variant="secondary"
             onPress={() => void run(exportBackup)}
+          />
+          <Button
+            title={backupBusy ? "Cifrando copia..." : "Exportar copia cifrada"}
+            variant="secondary"
+            disabled={backupBusy}
+            onPress={() =>
+              void run(async () => {
+                if (backupPassphrase !== backupPassphraseConfirm)
+                  throw new Error("Las frases no coinciden.");
+                setBackupBusy(true);
+                try {
+                  await exportEncryptedBackup(backupPassphrase);
+                } finally {
+                  setBackupBusy(false);
+                }
+              }, "Copia cifrada preparada.")
+            }
           />
           <Button
             title="Exportar sesiones CSV"
@@ -253,7 +324,7 @@ function renderSettings() {
             title="Restaurar desde archivo"
             variant="secondary"
             onPress={() =>
-              void chooseBackup().catch((caught: unknown) =>
+              void chooseBackup(backupPassphrase).catch((caught: unknown) =>
                 Alert.alert(
                   "No se pudo abrir la copia",
                   caught instanceof Error

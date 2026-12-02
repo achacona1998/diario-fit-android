@@ -1,6 +1,8 @@
 import type {
   ExerciseTemplate,
   Measurement,
+  PerformanceRecord,
+  Routine,
   WorkoutExercise,
   WorkoutSession,
   WorkoutSet,
@@ -27,6 +29,12 @@ export type ModalKind =
 export type ProgressRange = "week" | "month" | "custom" | "all";
 
 export type ProgressMetric = "weight" | "reps" | "volume";
+
+export type WeeklyCoachInsight = {
+  id: string;
+  title: string;
+  detail: string;
+};
 
 export type HeaderDefaults = {
   trainingOfMode: "global" | "perDay" | "none";
@@ -124,6 +132,159 @@ export function displayNumber(value: number | null | undefined, digits = 1): str
   );
 }
 
+function dateOffset(value: string, days: number): string {
+  const date = new Date(`${value}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return localDateString(date);
+}
+
+export function buildWeeklyCoachInsights({
+  sessions,
+  weekSessions,
+  routines,
+  profileTrainingDays,
+  records,
+  measurements,
+  weekStart,
+  weightUnit,
+}: {
+  sessions: WorkoutSession[];
+  weekSessions: WorkoutSession[];
+  routines: Routine[];
+  profileTrainingDays: number[];
+  records: PerformanceRecord[];
+  measurements: Measurement[];
+  weekStart: string;
+  weightUnit: string;
+}): WeeklyCoachInsight[] {
+  const trainingDays = new Set(
+    profileTrainingDays.length
+      ? profileTrainingDays
+      : routines.flatMap((routine) => routine.days),
+  );
+  const goal = trainingDays.size;
+  const completed = weekSessions.length;
+  const remaining = Math.max(0, goal - completed);
+  const insights: WeeklyCoachInsight[] = [
+    {
+      id: "consistency",
+      title: goal ? `${completed} de ${goal} sesiones` : "Plan semanal",
+      detail: goal
+        ? remaining
+          ? `Has completado ${completed} sesiones. Te faltan ${remaining} para alcanzar tu objetivo semanal.`
+          : "Objetivo semanal alcanzado. Mantén el ritmo que te resulte sostenible."
+        : "Define tus días de entrenamiento o asigna rutinas para medir tu constancia.",
+    },
+  ];
+
+  const volumesBetween = (startDate: string, endDate: string) => {
+    const volumes = new Map<string, number>();
+    for (const session of sessions) {
+      const sessionDate = session.date.slice(0, 10);
+      if (
+        session.status !== "completed" ||
+        sessionDate < startDate ||
+        sessionDate > endDate
+      )
+        continue;
+      for (const exercise of session.exercises) {
+        const volume = exercise.sets.reduce((total, set) => {
+          if (
+            set.weight === null ||
+            set.reps === null ||
+            !Number.isFinite(set.weight) ||
+            !Number.isFinite(set.reps) ||
+            set.weight < 0 ||
+            set.reps < 0
+          )
+            return total;
+          return total + set.weight * set.reps;
+        }, 0);
+        if (volume > 0) {
+          const group = exercise.muscleGroup?.trim() || "Sin clasificar";
+          volumes.set(group, (volumes.get(group) || 0) + volume);
+        }
+      }
+    }
+    return volumes;
+  };
+
+  const weekdayOffset = (new Date(`${localDateString()}T12:00:00`).getDay() + 6) % 7;
+  let volumeDetail =
+    "Aún no hay dos periodos comparables para interpretar el volumen por grupo.";
+  if (weekdayOffset > 0) {
+    const currentEnd = dateOffset(weekStart, weekdayOffset - 1);
+    const previousStart = dateOffset(weekStart, -7);
+    const previousEnd = dateOffset(currentEnd, -7);
+    const currentVolumes = volumesBetween(weekStart, currentEnd);
+    const previousVolumes = volumesBetween(previousStart, previousEnd);
+    const comparisons = [...currentVolumes.keys()]
+      .map((group) => ({
+        group,
+        current: currentVolumes.get(group) || 0,
+        previous: previousVolumes.get(group) || 0,
+      }))
+      .filter((item) => item.current > 0 && item.previous > 0)
+      .sort(
+        (left, right) =>
+          Math.abs(right.current - right.previous) -
+          Math.abs(left.current - left.previous),
+      );
+    const largestChange = comparisons[0];
+    if (largestChange) {
+      const changePercent =
+        ((largestChange.current - largestChange.previous) /
+          largestChange.previous) *
+        100;
+      volumeDetail =
+        Math.abs(changePercent) < 5
+          ? `El volumen de ${largestChange.group} se mantuvo estable frente a los mismos días de la semana pasada.`
+          : `El volumen de ${largestChange.group} ${changePercent > 0 ? "subió" : "bajó"} ${displayNumber(Math.abs(changePercent), 0)}% frente a los mismos días de la semana pasada.`;
+    }
+  }
+
+  const weekSessionIds = new Set(weekSessions.map((session) => session.id));
+  const weeklyRecord = records
+    .filter(
+      (record) =>
+        record.source === "auto" &&
+        record.sessionId !== null &&
+        weekSessionIds.has(record.sessionId),
+    )
+    .sort((left, right) => right.date.localeCompare(left.date))[0];
+  const recordDetail = weeklyRecord
+    ? `Récord detectado: ${weeklyRecord.exerciseName}, ${displayNumber(weeklyRecord.weight, 2)} ${weightUnit} × ${weeklyRecord.reps} reps.`
+    : "No se registraron récords nuevos esta semana.";
+  insights.push({
+    id: "training",
+    title: "Entrenamiento",
+    detail: `${volumeDetail} ${recordDetail}`,
+  });
+
+  const weightReadings = measurements
+    .filter((measurement) => measurement.weight !== null)
+    .slice(0, 6);
+  if (weightReadings.length >= 6) {
+    const average = (readings: Measurement[]) =>
+      readings.reduce((total, item) => total + Number(item.weight), 0) /
+      readings.length;
+    const recentAverage = average(weightReadings.slice(0, 3));
+    const previousAverage = average(weightReadings.slice(3, 6));
+    const change = Math.round((recentAverage - previousAverage) * 10) / 10;
+    const trend =
+      change === 0
+        ? "se mantuvo estable"
+        : `${change > 0 ? "subió" : "bajó"} ${displayNumber(Math.abs(change))}`;
+    insights.push({
+      id: "body-weight",
+      title: "Tendencia corporal",
+      detail: `El promedio de tus últimas tres mediciones es ${displayNumber(recentAverage)} ${weightUnit}; ${trend} frente a las tres anteriores.`,
+    });
+  }
+
+  return insights;
+}
+
 export function csvRow(values: (string | number | null | undefined)[]): string {
   return values
     .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
@@ -196,6 +357,123 @@ export function findPreviousExercise(
     if (previousExercise) return { exercise: previousExercise, session };
   }
   return null;
+}
+
+export function buildProgressionSuggestion({
+  exercise,
+  sessions,
+  weightUnit,
+  energyRating,
+  sleepHours,
+}: {
+  exercise: WorkoutExercise;
+  sessions: WorkoutSession[];
+  weightUnit: string;
+  energyRating: number | null;
+  sleepHours: number | null;
+}): string {
+  const exerciseName = exercise.name.trim().toLocaleLowerCase("es");
+  const history = sessions
+    .filter((session) => session.status === "completed")
+    .sort((left, right) => right.date.localeCompare(left.date))
+    .flatMap((session) => {
+      const historicalExercise = session.exercises.find(
+        (item) =>
+          (exercise.libraryExerciseId &&
+            item.libraryExerciseId === exercise.libraryExerciseId) ||
+          item.name.trim().toLocaleLowerCase("es") === exerciseName,
+      );
+      if (!historicalExercise) return [];
+      const sets = historicalExercise.sets
+        .filter(
+          (set) =>
+            set.weight !== null &&
+            set.reps !== null &&
+            Number.isFinite(set.weight) &&
+            Number.isFinite(set.reps) &&
+            set.weight >= 0 &&
+            set.reps >= 0,
+        )
+        .slice(0, exercise.targetSets);
+      if (!sets.length) return [];
+      const complete = sets.length >= exercise.targetSets;
+      const readyToProgress =
+        complete &&
+        sets.every(
+          (set) =>
+            set.reps !== null &&
+            set.reps >= exercise.maxReps &&
+            set.rir !== null &&
+            set.rir > exercise.targetRir,
+        );
+      const belowTarget = sets.some(
+        (set) =>
+          (set.reps !== null && set.reps < exercise.minReps) ||
+          (set.rir !== null && set.rir < exercise.targetRir),
+      );
+      return [
+        {
+          bestWeight: bestSet(sets)?.weight ?? null,
+          readyToProgress,
+          belowTarget,
+        },
+      ];
+    })
+    .slice(0, 3);
+
+  if (!history.length)
+    return "Sin historial suficiente. Registra la carga inicial; la app no cambiará el peso automáticamente.";
+
+  const latestWeight = history[0].bestWeight;
+  const recentSleepReadings = sessions
+    .filter(
+      (session) =>
+        session.status === "completed" && session.sleepHours !== null,
+    )
+    .sort((left, right) => right.date.localeCompare(left.date))
+    .slice(0, 3)
+    .map((session) => session.sleepHours)
+    .filter((hours): hours is number => hours !== null);
+  const usualSleep =
+    recentSleepReadings.length >= 2
+      ? recentSleepReadings.reduce((total, hours) => total + hours, 0) /
+        recentSleepReadings.length
+      : null;
+  const sleepBelowUsual =
+    sleepHours !== null && usualSleep !== null && sleepHours < usualSleep;
+  const recoveryNotes = [
+    energyRating !== null && energyRating <= 2
+      ? `energía ${energyRating}/5`
+      : null,
+    sleepBelowUsual && sleepHours !== null && usualSleep !== null
+      ? `${displayNumber(sleepHours)} h de sueño, bajo tu promedio reciente de ${displayNumber(usualSleep)} h`
+      : null,
+  ].filter((note): note is string => note !== null);
+  if (recoveryNotes.length) {
+    return `Propuesta: mantén ${displayNumber(latestWeight)} ${weightUnit} y revisa cómo te sientes antes de progresar. Motivo: registraste ${recoveryNotes.join(" y ")} en esta sesión.`;
+  }
+
+  if (history.length >= 2 && history.slice(0, 2).every((item) => item.readyToProgress)) {
+    const bodyweightExercise =
+      /^(peso corporal|peso propio|bodyweight)\b/i.test(
+        (exercise.equipment || "").trim(),
+      ) ||
+      /\b(peso corporal|peso propio|bodyweight)\b/i.test(exercise.name);
+    if (bodyweightExercise || latestWeight === null || latestWeight <= 0) {
+      return "Propuesta: conserva la carga y progresa con repeticiones o dificultad. Motivo: alcanzaste el rango objetivo en dos sesiones; no se sugiere aumentar una carga corporal o nula.";
+    }
+    const step = weightUnit === "kg" ? 1.25 : 2.5;
+    return `Propuesta: prueba ${displayNumber(latestWeight + step, 2)} ${weightUnit}. Motivo: completaste todas las series en el máximo del rango y con RIR superior al objetivo en las dos últimas sesiones. Confirma la carga antes de usarla.`;
+  }
+
+  const insufficientSessions = history.length < 2;
+  const belowTarget = history.slice(0, 2).some((item) => item.belowTarget);
+  const reason = insufficientSessions
+    ? "solo hay una sesión comparable; reúne otra para confirmar la tendencia"
+    : belowTarget
+      ? "alguna serie quedó bajo el rango o el RIR objetivo"
+      : "la progresión aún no se repite en dos sesiones consecutivas";
+  return `Propuesta: mantén ${displayNumber(latestWeight)} ${weightUnit} e intenta completar el rango con el RIR objetivo. Motivo: ${reason}.`;
 }
 
 export function exerciseGroupLabel(

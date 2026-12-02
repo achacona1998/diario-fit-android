@@ -4,11 +4,11 @@ export const LIGHT_COLORS = {
   line: "#e2e8f0",
   paper: "#f8fafc",
   white: "#ffffff",
-  green: "#00FF66", // Neon Green
-  darkGreen: "#00cc52",
+  green: "#00843D",
+  darkGreen: "#006B30",
   softGreen: "#e6ffe6",
   lime: "#ccff00",
-  red: "#FF0055", // Neon Red/Pink
+  red: "#B42347",
   pale: "#f1f5f9",
   dangerSurface: "#ffe6ec",
   dangerBorder: "#ffb3c6",
@@ -16,7 +16,7 @@ export const LIGHT_COLORS = {
   textOnDark: "#f8fafc",
   subtleLine: "#f1f5f9",
   neutral: "#94a3b8",
-  selectedBorder: "#00FF66",
+  selectedBorder: "#006B30",
   chartBar: "#00F0FF", // Electric Blue
   handle: "#cbd5e1",
   surfaceSubtle: "#ffffff",
@@ -26,13 +26,13 @@ export const LIGHT_COLORS = {
   workoutSubtle: "#334155",
   previousSurface: "#f1f5f9",
   previousText: "#64748b",
-  restButton: "#00cc52",
+  restButton: "#006B30",
   shadow: "#0f172a",
   fieldLabel: "#475569",
   chartChangeDown: "#FF0055",
   statusBar: "dark" as "dark" | "light",
   placeholder: "#94a3b8",
-  onPrimary: "#000000",
+  onPrimary: "#ffffff",
   onDark: "#ffffff",
 };
 

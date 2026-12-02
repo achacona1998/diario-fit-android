@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, RefObject } from "react";
 import { ScrollView, Text } from "react-native";
 import { NestableScrollContainer } from "react-native-draggable-flatlist";
 import { useThemeStyles } from "../hooks/useTheme";
@@ -7,9 +7,11 @@ import { useWorkout } from "../hooks/useWorkout";
 export default function ScreenContainer({
   children,
   nested = false,
+  scrollRef,
 }: {
   children: ReactNode;
   nested?: boolean;
+  scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
   const { styles } = useThemeStyles();
   const { error, secondsRemaining } = useWorkout();
@@ -31,6 +33,7 @@ export default function ScreenContainer({
 
   return (
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={contentContainerStyle}
       keyboardShouldPersistTaps="handled">
       {children}

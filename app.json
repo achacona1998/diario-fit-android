@@ -26,6 +26,7 @@
       "expo-router",
       "expo-sharing",
       "expo-notifications",
+      "expo-local-authentication",
       "expo-font",
       "expo-router",
       "expo-status-bar"

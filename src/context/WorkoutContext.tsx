@@ -25,6 +25,11 @@ import {
   parseOptionalDecimal, sessionDuration, type HeaderDefaults, type ModalKind, type ProgressMetric,
   type ProgressRange, type Screen
 } from "../utils/workout";
+import {
+  decryptBackup,
+  encryptBackup,
+  isEncryptedBackup,
+} from "../utils/backupEncryption";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -630,6 +635,7 @@ async function saveRoutineOrder(routine: Routine) {
 
 async function persistSetting(key: string, value: string) {
     await setSetting(key, value);
+    setSettings((current) => ({ ...current, [key]: value }));
   }
 
 async function togglePresentationMode() {
@@ -1516,6 +1522,18 @@ async function exportBackup() {
     });
   }
 
+async function exportEncryptedBackup(password: string) {
+    const encryptedContent = await encryptBackup(
+      await exportDatabaseBackup(),
+      password,
+    );
+    await shareTextExport(
+      `diario-fit-cifrada-${new Date().toISOString().slice(0, 10)}.json`,
+      encryptedContent,
+      "application/json",
+    );
+  }
+
 async function shareTextExport(
     filename: string,
     content: string,
@@ -1726,7 +1744,7 @@ async function exportPdfReport() {
     });
   }
 
-async function chooseBackup() {
+async function chooseBackup(password: string) {
     const picked = await DocumentPicker.getDocumentAsync({
       type: ["application/json", "text/json", "text/plain"],
       copyToCacheDirectory: true,
@@ -1735,7 +1753,10 @@ async function chooseBackup() {
     if (picked.canceled) return;
     const file = picked.assets[0];
     if (!file) throw new Error("No se pudo leer el archivo seleccionado.");
-    const content = await FileSystem.readAsStringAsync(file.uri);
+    const pickedContent = await FileSystem.readAsStringAsync(file.uri);
+    const content = isEncryptedBackup(pickedContent)
+      ? await decryptBackup(pickedContent, password)
+      : pickedContent;
     Alert.alert(
       "Reemplazar datos locales",
       "La restauración reemplazará rutinas, sesiones, medidas y marcas actuales. Exporta una copia antes si quieres conservarlos.",
@@ -2037,6 +2058,7 @@ async function addFreeExercise() {
       persistMeasurement,
       persistPerformance,
       exportBackup,
+      exportEncryptedBackup,
       shareTextExport,
       exportSessionsCsv,
       exportMeasurementsCsv,

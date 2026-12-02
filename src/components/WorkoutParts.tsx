@@ -1,5 +1,6 @@
 import { Alert, Pressable, Text, TextInput, View } from "react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
+import * as Haptics from "expo-haptics";
 import { NestableDraggableFlatList } from "react-native-draggable-flatlist";
 import { Button } from "./ui";
 import type {
@@ -13,6 +14,7 @@ import {
   displayNumber,
   exerciseGroupLabel,
   formatDate,
+  parseOptionalDecimal,
   sessionDuration,
 } from "../utils/workout";
 import { useWorkout } from "../hooks/useWorkout";
@@ -45,9 +47,9 @@ export function SetLine({
   const updatedSet = useCallback(
     () => ({
       ...set,
-      weight: weight === "" ? null : Number(weight),
-      reps: reps === "" ? null : Number(reps),
-      rir: rir === "" ? null : Number(rir),
+      weight: parseOptionalDecimal(weight),
+      reps: reps.trim() === "" ? null : Number(reps),
+      rir: parseOptionalDecimal(rir),
       restSeconds: Math.max(0, Number(rest) || 0),
     }),
     [set, weight, reps, rir, rest],
@@ -61,6 +63,21 @@ export function SetLine({
   const save = () => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     void onSave(updatedSet()).catch(reportSaveError);
+  };
+  const adjustWeight = (direction: -1 | 1) => {
+    const current = Number(weight.replace(",", "."));
+    const next = Math.max(
+      0,
+      (Number.isFinite(current) ? current : 0) +
+        direction * (weightUnit === "kg" ? 1.25 : 2.5),
+    );
+    setWeight(String(Number(next.toFixed(2))));
+  };
+  const adjustReps = (direction: -1 | 1) => {
+    const current = Number(reps);
+    setReps(
+      String(Math.max(0, (Number.isFinite(current) ? current : 0) + direction)),
+    );
   };
   useEffect(() => {
     const unchanged =
@@ -113,67 +130,112 @@ export function SetLine({
         ) : null}
       </View>
       <View style={styles.setFields}>
-        <View style={styles.setField}>
-          <Text style={styles.setFieldLabel}>
-            {weightUnit.toLocaleUpperCase("es")}
-          </Text>
-          <TextInput
-            accessibilityLabel={`Peso de la serie ${set.setNumber}`}
-            value={weight}
-            onChangeText={setWeight}
-            onBlur={save}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            style={styles.setInput}
-          />
+        <View style={styles.setPrimaryFields}>
+          <View style={styles.setStepperField}>
+            <Text style={styles.setFieldLabel}>
+              {weightUnit.toLocaleUpperCase("es")}
+            </Text>
+            <View style={styles.setStepperControl}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Restar ${weightUnit === "kg" ? "1,25 kg" : "2,5 lb"} a la serie ${set.setNumber}`}
+                hitSlop={4}
+                onPress={() => adjustWeight(-1)}
+                style={styles.setAdjustmentButton}>
+                <Text style={styles.setAdjustmentText}>-</Text>
+              </Pressable>
+              <TextInput
+                accessibilityLabel={`Peso de la serie ${set.setNumber}`}
+                value={weight}
+                onChangeText={setWeight}
+                onBlur={save}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                style={styles.setInput}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Sumar ${weightUnit === "kg" ? "1,25 kg" : "2,5 lb"} a la serie ${set.setNumber}`}
+                hitSlop={4}
+                onPress={() => adjustWeight(1)}
+                style={styles.setAdjustmentButton}>
+                <Text style={styles.setAdjustmentText}>+</Text>
+              </Pressable>
+            </View>
+          </View>
+          <View style={styles.setStepperField}>
+            <Text style={styles.setFieldLabel}>REPS</Text>
+            <View style={styles.setStepperControl}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Restar una repetición a la serie ${set.setNumber}`}
+                hitSlop={4}
+                onPress={() => adjustReps(-1)}
+                style={styles.setAdjustmentButton}>
+                <Text style={styles.setAdjustmentText}>-</Text>
+              </Pressable>
+              <TextInput
+                accessibilityLabel={`Repeticiones de la serie ${set.setNumber}`}
+                value={reps}
+                onChangeText={setReps}
+                onBlur={save}
+                keyboardType="number-pad"
+                placeholder="0"
+                style={styles.setInput}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Sumar una repetición a la serie ${set.setNumber}`}
+                hitSlop={4}
+                onPress={() => adjustReps(1)}
+                style={styles.setAdjustmentButton}>
+                <Text style={styles.setAdjustmentText}>+</Text>
+              </Pressable>
+            </View>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Guardar serie ${set.setNumber} e iniciar descanso`}
+            style={styles.checkButton}
+            onPress={() => {
+              const updated = updatedSet();
+              void onSave(updated)
+                .then(() => {
+                  void Haptics.selectionAsync().catch((caught: unknown) =>
+                    console.warn("No se pudo emitir la respuesta háptica.", caught),
+                  );
+                  onComplete(updated);
+                })
+                .catch(reportSaveError);
+            }}>
+            <Text style={styles.checkText}>✓</Text>
+          </Pressable>
         </View>
-        <View style={styles.setField}>
-          <Text style={styles.setFieldLabel}>REPS</Text>
-          <TextInput
-            accessibilityLabel={`Repeticiones de la serie ${set.setNumber}`}
-            value={reps}
-            onChangeText={setReps}
-            onBlur={save}
-            keyboardType="number-pad"
-            placeholder="0"
-            style={styles.setInput}
-          />
+        <View style={styles.setSecondaryFields}>
+          <View style={styles.setField}>
+            <Text style={styles.setFieldLabel}>RIR</Text>
+            <TextInput
+              accessibilityLabel={`RIR de la serie ${set.setNumber}`}
+              value={rir}
+              onChangeText={setRir}
+              onBlur={save}
+              keyboardType="decimal-pad"
+              placeholder="-"
+              style={styles.setInput}
+            />
+          </View>
+          <View style={styles.setField}>
+            <Text style={styles.setFieldLabel}>DESCANSO · SEG</Text>
+            <TextInput
+              accessibilityLabel={`Descanso de la serie ${set.setNumber} en segundos`}
+              value={rest}
+              onChangeText={setRest}
+              onBlur={save}
+              keyboardType="number-pad"
+              style={styles.setInput}
+            />
+          </View>
         </View>
-        <View style={styles.setField}>
-          <Text style={styles.setFieldLabel}>RIR</Text>
-          <TextInput
-            accessibilityLabel={`RIR de la serie ${set.setNumber}`}
-            value={rir}
-            onChangeText={setRir}
-            onBlur={save}
-            keyboardType="decimal-pad"
-            placeholder="—"
-            style={styles.setInput}
-          />
-        </View>
-        <View style={styles.setField}>
-          <Text style={styles.setFieldLabel}>DESCANSO</Text>
-          <TextInput
-            accessibilityLabel={`Descanso de la serie ${set.setNumber} en segundos`}
-            value={rest}
-            onChangeText={setRest}
-            onBlur={save}
-            keyboardType="number-pad"
-            style={styles.setInput}
-          />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Guardar serie ${set.setNumber} e iniciar descanso`}
-          style={styles.checkButton}
-          onPress={() => {
-            const updated = updatedSet();
-            void onSave(updated)
-              .then(() => onComplete(updated))
-              .catch(reportSaveError);
-          }}>
-          <Text style={styles.checkText}>✓</Text>
-        </Pressable>
       </View>
     </View>
   );

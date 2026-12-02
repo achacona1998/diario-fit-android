@@ -1,14 +1,19 @@
 import { Card, Field, Button } from "../../components/ui";
 import { useThemeStyles } from "../../hooks/useTheme";
-import { Alert, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useSegments } from "expo-router";
+import { useRef } from "react";
+import type { ComponentRef } from "react";
+import { useKeepAwake } from "expo-keep-awake";
 import {
   ENERGY_LEVELS,
+  buildProgressionSuggestion,
   findPreviousExercise,
   formatDate,
+  parseOptionalDecimal,
   weekdayName,
   displayNumber,
   formatDuration,
-  bestSet,
   exerciseGroupLabel,
 } from "../../utils/workout";
 import { SetLine, EmptyState } from "../../components/WorkoutParts";
@@ -16,11 +21,24 @@ import { useWorkout } from "../../hooks/useWorkout";
 import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
 
+function ActiveWorkoutKeepAwake() {
+  useKeepAwake();
+  return null;
+}
+
 export default function WorkoutScreen() {
+  const isFocused = useSegments().at(-1) === "workout";
+  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const exercisePositions = useRef<Record<string, number>>({});
   const { routines, sessions, active, setModal, setLibraryExerciseId, setExerciseName, setTargetSets, setMinReps, setMaxReps, setTargetRir, setRestSeconds, conclusion, setConclusion, energyRating, setEnergyRating, sleepHoursInput, setSleepHoursInput, waterMlInput, setWaterMlInput, discomfortInput, setDiscomfortInput, supplementsInput, setSupplementsInput, sessionContextExpanded, setSessionContextExpanded, sessionContextError, weightUnit, todayRoutine, openRoutine, startWorkout, saveSet, removeSetWithUndo, copyPreviousSet, completeSet, completeWorkout, addSet, navigateTo, removeSessionExercise, saveSessionNotes, presentationMode } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
   function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
-  return <ScreenContainer>{renderWorkout()}</ScreenContainer>;
+  return (
+    <ScreenContainer scrollRef={scrollRef}>
+      {renderWorkout()}
+      {active && isFocused ? <ActiveWorkoutKeepAwake /> : null}
+    </ScreenContainer>
+  );
 
 function renderWorkout() {
     if (!active) {
@@ -191,7 +209,21 @@ function renderWorkout() {
             text="Añade un ejercicio para comenzar a registrar."
           />
         )}
-        {active.exercises.map((exercise, exerciseIndex) => {
+        {active.exercises.map((exercise) => {
+          const groupMembers = active.exercises.filter(
+            (item) =>
+              exercise.groupId &&
+              exercise.groupType &&
+              item.groupId === exercise.groupId &&
+              item.groupType === exercise.groupType,
+          );
+          const groupMemberIndex = groupMembers.findIndex(
+            (item) => item.id === exercise.id,
+          );
+          const nextGroupExercise =
+            groupMembers.length > 1
+              ? groupMembers[(groupMemberIndex + 1) % groupMembers.length]
+              : null;
           const previous = findPreviousExercise(exercise, sessions);
           const previousExercise = previous?.exercise;
           const previousSets =
@@ -199,59 +231,21 @@ function renderWorkout() {
               (set) => set.weight !== null && set.reps !== null,
             ) || [];
           const previousDate = previous?.session.date;
-          const previousTargetSets = previousSets.slice(0, exercise.targetSets);
-          const previousBest = bestSet(previousSets);
-          const enoughSets = previousTargetSets.length >= exercise.targetSets;
-          const allRirRecorded =
-            enoughSets && previousTargetSets.every((set) => set.rir !== null);
-          const allAtRepMaximum =
-            enoughSets &&
-            previousTargetSets.every(
-              (set) =>
-                set.reps !== null &&
-                set.reps >= exercise.maxReps,
-            );
-          const allAboveRirTarget =
-            enoughSets &&
-            previousTargetSets.every(
-              (set) =>
-                set.rir !== null && set.rir > exercise.targetRir,
-            );
-          const allAtTopOfRange = allAtRepMaximum && allAboveRirTarget;
-          const belowRirTarget = previousTargetSets.some(
-            (set) => set.rir !== null && set.rir < exercise.targetRir,
-          );
-          const equipment = (exercise.equipment || "").trim();
-          const bodyweightExercise =
-            /^(peso corporal|peso propio|bodyweight)\b/i.test(equipment) ||
-            /\b(peso corporal|peso propio|bodyweight)\b/i.test(
-              exercise.name,
-            );
-          const previousBestWeight = previousBest?.weight;
-          const suggestedWeight =
-            typeof previousBestWeight === "number" &&
-            previousBestWeight > 0 &&
-            !bodyweightExercise
-              ? previousBestWeight + (weightUnit === "kg" ? 1.25 : 2.5)
-              : null;
-          const suggestion =
-            previousSets.length === 0
-              ? "Sin historial previo. Registra una carga inicial; la app no cambiará el peso automáticamente."
-              : allAtTopOfRange && suggestedWeight !== null
-                ? `Propuesta: ${displayNumber(suggestedWeight, 2)} ${weightUnit}. Motivo: completaste ${exercise.targetSets}/${exercise.targetSets} series en ${exercise.maxReps} reps o más y con RIR superior a ${exercise.targetRir}.`
-                : !enoughSets
-                  ? `Propuesta: mantén ${displayNumber(previousBest?.weight)} ${weightUnit}. Motivo: solo hay ${previousTargetSets.length}/${exercise.targetSets} series completas para comparar.`
-                  : belowRirTarget
-                    ? `Propuesta: mantén ${displayNumber(previousBest?.weight)} ${weightUnit} y prioriza técnica y recuperación. Motivo: alguna serie quedó por debajo del RIR objetivo (${exercise.targetRir}).`
-                    : !allRirRecorded
-                      ? `Propuesta: mantén ${displayNumber(previousBest?.weight)} ${weightUnit}. Motivo: falta registrar el RIR de alguna serie; completa ese dato para valorar una subida.`
-                      : allAtTopOfRange
-                        ? "Llegaste al máximo del rango, pero no se propone subir una carga nula o de peso corporal. Progresa con repeticiones o dificultad."
-                        : allAtRepMaximum
-                          ? `Alcanzaste ${exercise.maxReps} reps, pero el RIR no superó el objetivo (${exercise.targetRir}); mantén la carga.`
-                          : `Propuesta: mantén ${displayNumber(previousBest?.weight)} ${weightUnit} e intenta acercarte a ${exercise.maxReps} reps por serie manteniendo el RIR objetivo (${exercise.targetRir}).`;
+          const suggestion = buildProgressionSuggestion({
+            exercise,
+            sessions,
+            weightUnit,
+            energyRating,
+            sleepHours: parseOptionalDecimal(sleepHoursInput),
+          });
           return (
-            <Card key={exercise.id} style={styles.exerciseCard}>
+            <View
+              key={exercise.id}
+              onLayout={(event) => {
+                exercisePositions.current[exercise.id] =
+                  event.nativeEvent.layout.y;
+              }}>
+              <Card style={styles.exerciseCard}>
               <View style={styles.cardTopRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.exerciseFocusTitle}>{exercise.name}</Text>
@@ -279,6 +273,19 @@ function renderWorkout() {
                         ? "alternar"
                         : "rondas"}
                     </Text>
+                  ) : null}
+                  {nextGroupExercise ? (
+                    <Button
+                      small
+                      variant="secondary"
+                      title={`Ir a ${nextGroupExercise.name}`}
+                      onPress={() =>
+                        scrollRef.current?.scrollTo({
+                          y: exercisePositions.current[nextGroupExercise.id] || 0,
+                          animated: true,
+                        })
+                      }
+                    />
                   ) : null}
                   <Text style={styles.suggestionText}>{suggestion}</Text>
                 </View>
@@ -376,7 +383,8 @@ function renderWorkout() {
                   style={[styles.input, styles.textArea]}
                 />
               </View>
-            </Card>
+              </Card>
+            </View>
           );
         })}
         <Button

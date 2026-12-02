@@ -1749,9 +1749,13 @@ export async function exportDatabaseBackup(): Promise<string> {
   await db.withTransactionAsync(async () => {
     for (const table of Object.keys(BACKUP_TABLES) as BackupTable[]) {
       const orderBy = table === "audit_logs" ? " ORDER BY sequence" : "";
-      tables[table] = await db.getAllAsync<BackupRow>(
+      const rows = await db.getAllAsync<BackupRow>(
         `SELECT * FROM ${table}${orderBy}`,
       );
+      tables[table] =
+        table === "app_settings"
+          ? rows.filter((row) => row.key !== "app_lock_enabled")
+          : rows;
     }
   });
   const backup: DatabaseBackup = {
@@ -1896,6 +1900,16 @@ export async function importDatabaseBackup(content: string): Promise<void> {
         }
       }
     }
+  }
+  const localAppLockSetting = (await getSettings()).app_lock_enabled;
+  prepared.app_settings = prepared.app_settings.filter(
+    (row) => row.key !== "app_lock_enabled",
+  );
+  if (localAppLockSetting !== undefined) {
+    prepared.app_settings.push({
+      key: "app_lock_enabled",
+      value: localAppLockSetting,
+    });
   }
   if (
     !prepared.app_settings.some((row) => row.key === "system") ||

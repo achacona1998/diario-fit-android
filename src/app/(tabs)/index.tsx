@@ -4,14 +4,48 @@ import Logo from "../../components/Logo";
 import { useThemeStyles } from "../../hooks/useTheme";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { WEEKDAYS, formatDate, weekdayName, displayNumber } from "../../utils/workout";
+import {
+  WEEKDAYS,
+  buildWeeklyCoachInsights,
+  formatDate,
+  weekdayName,
+  displayNumber,
+} from "../../utils/workout";
 import { SessionCard, EmptyState } from "../../components/WorkoutParts";
 import { useWorkout } from "../../hooks/useWorkout";
 import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
 
 export default function HomeScreen() {
-  const { showOnboarding, routines, weekSessions, measurements, records, active, profileName, profileTrainingDays, onboardingName, setOnboardingName, onboardingWeight, setOnboardingWeight, onboardingSystem, setOnboardingSystem, onboardingDays, setOnboardingDays, onboardingSaving, weightUnit, todayRoutine, lastMeasure, completeOnboarding, openRoutine, startWorkout, navigateTo, presentationMode } = useWorkout();
+  const {
+    showOnboarding,
+    routines,
+    sessions,
+    weekSessions,
+    measurements,
+    records,
+    active,
+    profileName,
+    profileTrainingDays,
+    onboardingName,
+    setOnboardingName,
+    onboardingWeight,
+    setOnboardingWeight,
+    onboardingSystem,
+    setOnboardingSystem,
+    onboardingDays,
+    setOnboardingDays,
+    onboardingSaving,
+    weightUnit,
+    todayRoutine,
+    lastMeasure,
+    getWeekStart,
+    completeOnboarding,
+    openRoutine,
+    startWorkout,
+    navigateTo,
+    presentationMode,
+  } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
   function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
   return <ScreenContainer>{showOnboarding ? renderOnboarding() : renderHome()}</ScreenContainer>;
@@ -48,6 +82,16 @@ function renderHome() {
         ? weightValues[weightValues.length - 1] - weightValues[0]
         : null;
     const latestRecord = records[0];
+    const coachInsights = buildWeeklyCoachInsights({
+      sessions,
+      weekSessions,
+      routines,
+      profileTrainingDays,
+      records,
+      measurements,
+      weekStart: getWeekStart(),
+      weightUnit,
+    });
     return (
       <>
         {renderHeader(
@@ -95,6 +139,17 @@ function renderHome() {
             <Text style={styles.statFoot}>{weightUnit} × reps</Text>
           </Card>
         </View>
+        <Card>
+          <Text style={styles.sectionTitle}>Tu semana en perspectiva</Text>
+          {coachInsights.map((insight) => (
+            <View key={insight.id} style={styles.analyticsWeekRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.exerciseName}>{insight.title}</Text>
+                <Text style={styles.metaText}>{insight.detail}</Text>
+              </View>
+            </View>
+          ))}
+        </Card>
         <Card style={styles.todayCard}>
           <Text style={[styles.cardKicker, styles.todayCardKicker]}>
             HOY · {weekdayName(new Date().getDay()).toLocaleUpperCase("es")}

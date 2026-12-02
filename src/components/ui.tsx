@@ -26,7 +26,7 @@ export function SectionTitle({
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {action && onAction ? (
-        <Pressable onPress={onAction}>
+        <Pressable accessibilityRole="button" onPress={onAction}>
           <Text style={styles.actionText}>{action}</Text>
         </Pressable>
       ) : null}
@@ -43,6 +43,7 @@ export function Field({
   multiline = false,
   suffix,
   onBlur,
+  secureTextEntry = false,
 }: {
   label: string;
   value: string;
@@ -52,6 +53,7 @@ export function Field({
   multiline?: boolean;
   suffix?: string;
   onBlur?: () => void;
+  secureTextEntry?: boolean;
 }) {
   const { COLORS, styles } = useThemeStyles();
   return (
@@ -66,6 +68,9 @@ export function Field({
           placeholderTextColor={COLORS.placeholder}
           keyboardType={keyboardType}
           multiline={multiline}
+          secureTextEntry={secureTextEntry}
+          autoCapitalize={secureTextEntry ? "none" : undefined}
+          autoCorrect={!secureTextEntry}
           onBlur={onBlur}
           style={[
             styles.input,
@@ -96,6 +101,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       onPress={onPress}
       disabled={disabled}
       style={[
