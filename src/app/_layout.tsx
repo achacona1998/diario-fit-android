@@ -198,7 +198,11 @@ function WorkoutShell() {
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}>
           <StatusBar style={COLORS.statusBar} />
-          <Stack screenOptions={{ headerShown: false }}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: COLORS.paper },
+            }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="settings" />
           </Stack>

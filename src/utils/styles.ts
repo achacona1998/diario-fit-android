@@ -8,6 +8,7 @@ export function createStyles(COLORS: typeof LIGHT_COLORS) {
       backgroundColor: COLORS.paper,
       paddingTop: Platform.OS === "android" ? 7 : 0,
     },
+    screenSurface: { flex: 1, backgroundColor: COLORS.paper },
     scrollContent: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 22 },
     scrollContentWithTimer: { paddingBottom: 108 },
     pageHeader: {

@@ -23,6 +23,7 @@ export default function ScreenContainer({
   if (nested) {
     return (
       <NestableScrollContainer
+        style={styles.screenSurface}
         contentContainerStyle={contentContainerStyle}
         keyboardShouldPersistTaps="handled">
         {children}
@@ -34,6 +35,7 @@ export default function ScreenContainer({
   return (
     <ScrollView
       ref={scrollRef}
+      style={styles.screenSurface}
       contentContainerStyle={contentContainerStyle}
       keyboardShouldPersistTaps="handled">
       {children}
