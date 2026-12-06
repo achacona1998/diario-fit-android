@@ -43,4 +43,7 @@ yarn-error.*
 /ios
 /android
 
+# release artifacts (APK se adjunta a GitHub Releases, no al repo)
+release/
+
 .trae-html-share-packages/
