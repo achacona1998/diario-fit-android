@@ -1,113 +1,69 @@
 <!doctype html>
-<html lang="es" data-theme="dark">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Diario Fit · Tu diario de entrenamiento privado</title>
+    <title>Diario Fit — Diario de entrenamiento offline para Android</title>
     <meta
       name="description"
-      content="Diario Fit es una app Android offline-first para registrar entrenamientos, rutinas, progreso y hábitos de salud. Todos tus datos se quedan en tu dispositivo." />
+      content="Diario Fit registra rutinas, cada serie con peso, repeticiones y RIR, el progreso y los hábitos de salud. Todo vive en tu dispositivo: sin cuentas ni nube." />
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
     <style>
-      /* ---------- Tokens (extraídos de src/constants/theme.ts) ---------- */
+      /* =========================================================
+         TOKENS — copiados de src/constants/theme.ts (DARK_COLORS)
+         fondo · superficie · control · texto · muted · UN acento
+         ========================================================= */
       :root {
-        --green: #43c77a;
-        --green-deep: #00843d;
-        --green-deeper: #006b30;
-        --lime: #c6e6a3;
-        --blue: #00f0ff;
-        --red: #f07178;
-        --radius-lg: 22px;
-        --radius-md: 15px;
-        --radius-sm: 9px;
-        --container: 1160px;
+        --fondo: #101318; /* paper */
+        --fondo-alt: #0b0e13; /* pozo / zonas hundidas */
+        --superficie: #191e25; /* white */
+        --control: #20262e; /* pale / inputSurface */
+        --linea: #343b46; /* line */
+        --linea-sutil: #252c35; /* subtleLine */
+        --texto: #f1f5f9; /* ink */
+        --muted: #a1aab8; /* muted */
+        --acento: #43c77a; /* green */
+        --acento-deep: #24834e; /* darkGreen */
+        --sobre-acento: #07130b; /* onPrimary */
+
+        --radio: 10px; /* un único radio */
+        --sombra: 0 18px 40px -30px #000; /* una única sombra */
         --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        --max: 1120px;
+        --nav-h: 66px;
       }
 
-      html[data-theme="dark"] {
-        --bg: #0b0e13;
-        --bg-2: #101318;
-        --surface: rgba(29, 35, 43, 0.62);
-        --surface-strong: rgba(20, 25, 32, 0.88);
-        --line: rgba(255, 255, 255, 0.09);
-        --line-strong: rgba(255, 255, 255, 0.16);
-        --ink: #f1f5f9;
-        --muted: #a1aab8;
-        --soft: #141920;
-        --shadow: rgba(0, 0, 0, 0.55);
-        --glow: rgba(67, 199, 122, 0.22);
-        --logo-navy: #7d9fe6;
-      }
-
-      html[data-theme="light"] {
-        --bg: #eef2f7;
-        --bg-2: #f8fafc;
-        --surface: rgba(255, 255, 255, 0.72);
-        --surface-strong: rgba(255, 255, 255, 0.92);
-        --line: #e2e8f0;
-        --line-strong: #cbd5e1;
-        --ink: #0f172a;
-        --muted: #64748b;
-        --soft: #f1f5f9;
-        --shadow: rgba(15, 23, 42, 0.16);
-        --glow: rgba(0, 132, 61, 0.16);
-        --logo-navy: #133875;
-        --green: #00843d;
-        --lime: #00843d;
-      }
-
-      * {
+      *,
+      *::before,
+      *::after {
         box-sizing: border-box;
         margin: 0;
         padding: 0;
       }
 
       html {
-        scroll-behavior: smooth;
+        -webkit-text-size-adjust: 100%;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
       }
 
       body {
         font-family:
           -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
           Arial, sans-serif;
-        background: var(--bg);
-        color: var(--ink);
+        background: var(--fondo);
+        color: var(--texto);
         line-height: 1.6;
         -webkit-font-smoothing: antialiased;
         overflow-x: hidden;
-        transition:
-          background 0.5s var(--ease),
-          color 0.5s var(--ease);
-      }
-
-      /* Fondo con brillos */
-      body::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: -1;
-        background:
-          radial-gradient(
-            60vmax 45vmax at 12% -5%,
-            var(--glow),
-            transparent 60%
-          ),
-          radial-gradient(
-            50vmax 40vmax at 95% 8%,
-            rgba(0, 240, 255, 0.1),
-            transparent 60%
-          ),
-          radial-gradient(
-            55vmax 45vmax at 50% 110%,
-            rgba(67, 199, 122, 0.12),
-            transparent 60%
-          );
-        pointer-events: none;
       }
 
       .wrap {
         width: 100%;
-        max-width: var(--container);
+        max-width: var(--max);
         margin: 0 auto;
         padding: 0 22px;
       }
@@ -117,117 +73,119 @@
         text-decoration: none;
       }
 
-      /* ---------- Botones (neumorfismo + glass) ---------- */
+      /* Rejilla de 12 columnas */
+      .grid12 {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 24px;
+      }
+
+      /* Anclas: que el salto no quede bajo la barra fija */
+      section[id] {
+        scroll-margin-top: calc(var(--nav-h) + 16px);
+      }
+
+      /* ---------- Único estilo de botón (degradado + inset) ---------- */
       .btn {
         display: inline-flex;
         align-items: center;
-        gap: 9px;
-        padding: 14px 26px;
-        border-radius: var(--radius-sm);
-        font-size: 14px;
+        gap: 10px;
+        padding: 15px 26px;
+        border: 0;
+        border-radius: var(--radio);
+        font: inherit;
+        font-size: 15px;
         font-weight: 800;
         letter-spacing: 0.2px;
-        border: 1px solid transparent;
+        color: var(--sobre-acento);
+        background: linear-gradient(135deg, var(--acento), var(--acento-deep));
+        box-shadow: var(--sombra);
         cursor: pointer;
+        user-select: none;
         transition:
           transform 0.18s var(--ease),
-          box-shadow 0.25s var(--ease),
-          background 0.25s var(--ease);
-        user-select: none;
-      }
-      .btn-primary {
-        background: linear-gradient(135deg, var(--green), var(--green-deeper));
-        color: #04130a;
-        box-shadow: 0 10px 26px -10px var(--green);
-      }
-      .btn-primary:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 18px 34px -12px var(--green);
-      }
-      .btn-primary:active {
-        transform: translateY(0);
-        box-shadow:
-          inset 0 4px 12px rgba(0, 0, 0, 0.45),
-          0 6px 16px -10px var(--green);
-      }
-
-      .btn-glass {
-        background: var(--surface);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        border-color: var(--line-strong);
-        color: var(--ink);
-      }
-      .btn-glass:hover {
-        transform: translateY(-2px);
-        border-color: var(--green);
-      }
-      .btn-glass:active {
-        transform: translateY(0);
-        box-shadow: inset 0 4px 12px var(--shadow);
-      }
-
-      .icon-btn {
-        width: 44px;
-        height: 44px;
-        display: grid;
-        place-items: center;
-        border-radius: 13px;
-        background: var(--surface);
-        border: 1px solid var(--line-strong);
-        color: var(--green);
-        cursor: pointer;
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        transition:
-          transform 0.2s var(--ease),
           box-shadow 0.25s var(--ease);
       }
-      .icon-btn:hover {
-        transform: translateY(-1px);
+      .btn:hover {
+        transform: translateY(-2px);
       }
-      .icon-btn:active {
+      .btn:active {
         transform: translateY(0);
-        box-shadow: inset 0 3px 10px var(--shadow);
+        box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.5);
+      }
+      .btn svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      /* Enlace de texto (no es un segundo botón) */
+      .tlink {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--texto);
+        border-bottom: 1px solid var(--linea);
+        padding-bottom: 3px;
+        transition: border-color 0.2s var(--ease);
+      }
+      .tlink:hover {
+        border-color: var(--acento);
+      }
+
+      /* ---------- Logo sobre placa clara (conserva colores de marca) ---------- */
+      .mark {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: var(--radio);
+        background: #f8fafc;
+      }
+      .mark svg {
+        width: 22px;
+        height: 19px;
+        display: block;
       }
 
       /* ---------- Nav ---------- */
-      header.nav {
-        position: sticky;
-        top: 0;
+      .nav {
+        position: fixed;
+        inset: 0 0 auto 0;
         z-index: 50;
+        height: var(--nav-h);
+        display: flex;
+        align-items: center;
+        background: rgba(16, 19, 24, 0.86);
+        -webkit-backdrop-filter: blur(16px) saturate(1.3);
+        backdrop-filter: blur(16px) saturate(1.3);
+        border-bottom: 1px solid var(--linea-sutil);
+      }
+      .nav-inner {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 18px;
-        padding: 12px max(22px, calc((100vw - var(--container)) / 2 + 22px));
-        background: var(--surface-strong);
-        backdrop-filter: blur(18px) saturate(1.4);
-        -webkit-backdrop-filter: blur(18px) saturate(1.4);
-        border-bottom: 1px solid var(--line);
+        gap: 20px;
       }
       .brand {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 11px;
+        gap: 12px;
       }
-      .brand svg {
-        width: 30px;
-        height: 26px;
-      }
-      .brand-name {
-        font-weight: 900;
+      .brand b {
         font-size: 15px;
-        letter-spacing: 2px;
-        color: var(--ink);
+        font-weight: 900;
+        letter-spacing: 2.4px;
       }
-      .brand-name b {
-        color: var(--green);
+      .brand b i {
+        font-style: normal;
+        color: var(--acento);
       }
-
       .nav-links {
         display: flex;
-        gap: 26px;
+        gap: 28px;
       }
       .nav-links a {
         font-size: 13px;
@@ -236,1186 +194,847 @@
         transition: color 0.2s var(--ease);
       }
       .nav-links a:hover {
-        color: var(--ink);
+        color: var(--texto);
       }
-      .nav-actions {
-        display: flex;
-        align-items: center;
-        gap: 12px;
+      .nav .btn {
+        padding: 12px 20px;
+        font-size: 14px;
       }
-      .nav-actions .btn {
-        padding: 11px 20px;
+
+      /* ---------- Etiqueta de sección (dato, no badge decorativo) ---------- */
+      .kick {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 2.4px;
+        text-transform: uppercase;
+        color: var(--acento);
+        padding-bottom: 14px;
       }
 
       /* ---------- Hero ---------- */
       .hero {
-        display: grid;
-        grid-template-columns: 1.05fr 0.95fr;
-        align-items: center;
-        gap: 46px;
-        padding: 78px 0 66px;
+        padding: calc(var(--nav-h) + 78px) 0 88px;
       }
-      .eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        color: var(--green);
-        font-size: 11px;
+      .hero-copy {
+        grid-column: 1 / span 7;
+      }
+      .hero h1 {
+        font-size: clamp(40px, 6vw, 68px);
         font-weight: 900;
-        letter-spacing: 1.6px;
-        text-transform: uppercase;
-        padding: 7px 14px;
-        border: 1px solid var(--line-strong);
-        border-radius: 999px;
-        background: var(--surface);
+        letter-spacing: -2.4px;
+        line-height: 0.98;
         margin-bottom: 24px;
       }
-      .eyebrow .dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--green);
-        box-shadow: 0 0 12px var(--green);
-      }
-
-      .hero h1 {
-        font-size: clamp(38px, 5.4vw, 62px);
-        font-weight: 900;
-        letter-spacing: -2px;
-        line-height: 1.02;
-        margin-bottom: 22px;
-      }
-      .hero h1 .accent {
-        background: linear-gradient(135deg, var(--green), var(--blue));
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-      }
-      .hero p.lead {
+      .hero .lead {
         color: var(--muted);
         font-size: 17px;
-        max-width: 520px;
-        margin-bottom: 34px;
+        max-width: 46ch;
+        margin-bottom: 32px;
       }
-      .hero-cta {
+      .hero-actions {
         display: flex;
-        flex-wrap: wrap;
-        gap: 14px;
-        margin-bottom: 26px;
-      }
-      .hero-meta {
-        display: flex;
+        align-items: center;
         flex-wrap: wrap;
         gap: 22px;
+        margin-bottom: 30px;
+      }
+      /* Ficha de datos (filas etiqueta/valor) */
+      .spec {
+        border-top: 1px solid var(--linea-sutil);
+      }
+      .spec-row {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+        padding: 11px 0;
+        border-bottom: 1px solid var(--linea-sutil);
+        font-size: 13px;
+      }
+      .spec-row dt {
+        flex: none;
+        width: 118px;
         color: var(--muted);
-        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+      }
+      .spec-row dd {
+        color: var(--texto);
         font-weight: 600;
       }
-      .hero-meta span {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .hero-meta svg {
-        width: 16px;
-        height: 16px;
-        color: var(--green);
-      }
 
-      /* ---------- Phone mockup ---------- */
-      .phone-stage {
-        display: flex;
-        justify-content: center;
+      /* ---------- Riel de sesión (previsualización de la app) ---------- */
+      .hero-rail {
+        grid-column: 8 / span 5;
       }
-      .phone {
-        position: relative;
-        width: 306px;
-        height: 624px;
-        border-radius: 44px;
-        padding: 12px;
+      .session {
+        background: var(--superficie);
+        border: 1px solid var(--linea-sutil);
+        border-radius: var(--radio);
+        padding: 18px;
+      }
+      .session-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--linea-sutil);
+      }
+      .session-head .day {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        color: var(--acento);
+      }
+      .session-head .tags {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .focus {
         background: linear-gradient(
-          160deg,
-          rgba(255, 255, 255, 0.16),
-          rgba(255, 255, 255, 0.03)
+          135deg,
+          var(--acento-deep),
+          var(--fondo-alt)
         );
-        border: 1px solid var(--line-strong);
-        box-shadow:
-          0 40px 80px -30px var(--shadow),
-          0 0 0 1px rgba(0, 0, 0, 0.3) inset;
+        border-radius: var(--radio);
+        padding: 16px 18px;
+        margin-bottom: 14px;
       }
-      .phone::after {
-        content: "";
-        position: absolute;
-        top: 22px;
-        left: 50%;
-        transform: translateX(-50%);
-        width: 74px;
-        height: 6px;
-        border-radius: 999px;
-        background: var(--line-strong);
+      .focus .k {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        color: var(--acento);
+        margin-bottom: 6px;
       }
-      .screen {
-        height: 100%;
-        border-radius: 34px;
-        background: var(--bg-2);
-        border: 1px solid var(--line);
-        overflow: hidden;
-        padding: 40px 16px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      .screen-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .screen-head .eyebrow2 {
-        color: var(--green);
-        font-size: 9px;
+      .focus h3 {
+        font-size: 18px;
         font-weight: 900;
-        letter-spacing: 1.3px;
+        letter-spacing: -0.4px;
       }
-      .screen-head h3 {
-        font-size: 19px;
-        font-weight: 900;
-        letter-spacing: -0.5px;
-      }
-      .screen-head .mini-logo {
-        width: 34px;
-        height: 34px;
-        display: grid;
-        place-items: center;
-        border-radius: 11px;
-        background: var(--surface);
-        border: 1px solid var(--line);
-      }
-      .screen-head .mini-logo svg {
-        width: 18px;
-        height: 16px;
-      }
-
-      .today-card {
-        background: linear-gradient(150deg, var(--green-deeper), #023a1a);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        border-radius: var(--radius-md);
-        padding: 16px;
-        color: #f8fafc;
-        box-shadow: 0 18px 34px -18px rgba(0, 132, 61, 0.9);
-      }
-      .today-card .kick {
-        color: var(--lime);
-        font-size: 9px;
-        font-weight: 900;
-        letter-spacing: 1.3px;
-        margin-bottom: 8px;
-      }
-      .today-card h4 {
-        font-size: 16px;
-        font-weight: 900;
-        margin-bottom: 4px;
-      }
-      .today-card p {
-        font-size: 11px;
-        opacity: 0.82;
-        margin-bottom: 13px;
-      }
-      .today-card .go {
-        display: block;
-        text-align: center;
-        padding: 11px;
-        border-radius: var(--radius-sm);
-        background: rgba(255, 255, 255, 0.16);
-        font-size: 11px;
-        font-weight: 900;
-      }
-
-      .mini-card {
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-md);
-        padding: 13px;
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-      }
-      .mini-card .row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .mini-card .t {
+      .focus p {
         font-size: 12.5px;
+        color: rgba(241, 245, 249, 0.8);
+      }
+      .ex {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 12px 2px;
+        border-bottom: 1px solid var(--linea-sutil);
+      }
+      .ex:last-child {
+        border-bottom: 0;
+      }
+      .ex .name {
+        font-size: 14px;
         font-weight: 800;
       }
-      .mini-card .m {
+      .ex .meta {
+        font-size: 11.5px;
         color: var(--muted);
-        font-size: 10px;
-        margin-top: 3px;
+        margin-top: 2px;
       }
-      .badge {
-        font-size: 9px;
-        font-weight: 900;
-        color: var(--green);
-        padding: 4px 9px;
-        border-radius: 999px;
-        background: var(--soft);
-        border: 1px solid var(--line);
+      .ex .delta {
+        flex: none;
+        font-size: 11px;
+        font-weight: 800;
+        color: var(--acento);
+        font-variant-numeric: tabular-nums;
       }
 
-      .bars {
-        display: flex;
-        align-items: flex-end;
-        gap: 9px;
-        height: 74px;
-        margin-top: 12px;
-      }
-      .bars i {
-        flex: 1;
-        border-radius: 6px 6px 3px 3px;
-        background: linear-gradient(180deg, var(--green), var(--green-deeper));
-        opacity: 0.85;
-      }
-      .bars i:nth-child(4) {
-        background: linear-gradient(180deg, var(--blue), #0b6d7a);
-        opacity: 1;
-        box-shadow: 0 0 16px rgba(0, 240, 255, 0.5);
-      }
-
-      /* ---------- Sections ---------- */
-      section {
-        padding: 74px 0;
+      /* ---------- Secciones ---------- */
+      .section {
+        padding: 88px 0;
       }
       .sec-head {
-        max-width: 640px;
+        max-width: 660px;
         margin-bottom: 46px;
       }
-      .sec-head .eyebrow {
-        margin-bottom: 18px;
-      }
       .sec-head h2 {
-        font-size: clamp(28px, 3.6vw, 42px);
+        font-size: clamp(28px, 3.6vw, 40px);
         font-weight: 900;
-        letter-spacing: -1.2px;
-        line-height: 1.06;
-        margin-bottom: 16px;
+        letter-spacing: -1.6px;
+        line-height: 1.04;
       }
       .sec-head p {
         color: var(--muted);
-        font-size: 16px;
+        font-size: 15.5px;
+        margin-top: 12px;
+        max-width: 54ch;
       }
 
-      .grid {
+      /* ---------- Funciones: manifest (filas, no tarjetas) ---------- */
+      .manifest {
+        border-top: 1px solid var(--linea-sutil);
+      }
+      .mrow {
         display: grid;
-        gap: 18px;
+        grid-template-columns: 66px 1fr 330px;
+        gap: 28px;
+        align-items: start;
+        padding: 28px 0;
+        border-bottom: 1px solid var(--linea-sutil);
       }
-      .grid-3 {
-        grid-template-columns: repeat(3, 1fr);
-      }
-      .grid-2 {
-        grid-template-columns: repeat(2, 1fr);
-      }
-
-      .card {
-        position: relative;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-lg);
-        padding: 28px;
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        box-shadow: 0 24px 48px -34px var(--shadow);
-        transition:
-          transform 0.3s var(--ease),
-          border-color 0.3s var(--ease);
-        overflow: hidden;
-      }
-      .card::before {
-        content: "";
-        position: absolute;
-        inset: 0 0 auto 0;
-        height: 1px;
-        background: linear-gradient(
-          90deg,
-          transparent,
-          var(--line-strong),
-          transparent
-        );
-      }
-      .card:hover {
-        transform: translateY(-5px);
-        border-color: var(--green);
-      }
-
-      .card .ico {
-        width: 50px;
-        height: 50px;
-        border-radius: 15px;
-        display: grid;
-        place-items: center;
-        background: linear-gradient(
-          150deg,
-          rgba(67, 199, 122, 0.22),
-          rgba(0, 240, 255, 0.1)
-        );
-        border: 1px solid var(--line-strong);
-        color: var(--green);
-        margin-bottom: 20px;
-      }
-      .card .ico svg {
-        width: 24px;
-        height: 24px;
-      }
-      .card h3 {
-        font-size: 17px;
-        font-weight: 800;
-        margin-bottom: 9px;
-        letter-spacing: -0.3px;
-      }
-      .card p {
-        color: var(--muted);
-        font-size: 13.5px;
-      }
-      .card ul {
-        list-style: none;
-        margin-top: 14px;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-      .card ul li {
-        color: var(--muted);
-        font-size: 12.5px;
-        padding-left: 22px;
-        position: relative;
-      }
-      .card ul li::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 7px;
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--green);
-        opacity: 0.9;
-      }
-
-      /* ---------- Pantallas / flujo ---------- */
-      .flow {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 18px;
-        counter-reset: step;
-      }
-      .step {
-        position: relative;
-        padding-top: 8px;
-      }
-      .step .num {
-        width: 42px;
-        height: 42px;
-        border-radius: 13px;
-        display: grid;
-        place-items: center;
-        font-weight: 900;
-        font-size: 16px;
-        background: linear-gradient(135deg, var(--green), var(--green-deeper));
-        color: #04130a;
-        margin-bottom: 16px;
-        box-shadow: 0 12px 26px -12px var(--green);
-      }
-      .step h3 {
+      .mrow .n {
         font-size: 15px;
-        font-weight: 800;
+        font-weight: 900;
+        color: var(--acento);
+        font-variant-numeric: tabular-nums;
+        padding-top: 3px;
+      }
+      .mrow h3 {
+        font-size: 20px;
+        font-weight: 900;
+        letter-spacing: -0.5px;
         margin-bottom: 7px;
       }
-      .step p {
+      .mrow p {
         color: var(--muted);
-        font-size: 12.5px;
-      }
-
-      /* ---------- Privacidad (destacado) ---------- */
-      .privacy {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 40px;
-        align-items: center;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 28px;
-        padding: 46px;
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-      }
-      .privacy h2 {
-        font-size: clamp(26px, 3.2vw, 38px);
-        font-weight: 900;
-        letter-spacing: -1.2px;
-        margin-bottom: 16px;
-        line-height: 1.1;
-      }
-      .privacy > div > p {
-        color: var(--muted);
-        font-size: 15px;
-        margin-bottom: 22px;
-      }
-      .privacy-list {
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-      .privacy-item {
-        display: flex;
-        gap: 14px;
-        align-items: flex-start;
-      }
-      .privacy-item .pico {
-        flex: none;
-        width: 40px;
-        height: 40px;
-        border-radius: 12px;
-        display: grid;
-        place-items: center;
-        color: var(--green);
-        background: var(--soft);
-        border: 1px solid var(--line);
-      }
-      .privacy-item .pico svg {
-        width: 20px;
-        height: 20px;
-      }
-      .privacy-item strong {
-        display: block;
         font-size: 14px;
-        font-weight: 800;
-        margin-bottom: 2px;
+        max-width: 48ch;
       }
-      .privacy-item span {
-        color: var(--muted);
-        font-size: 12.5px;
-      }
-
-      /* ---------- Tech strip ---------- */
-      .tech {
+      .mtags {
         display: flex;
         flex-wrap: wrap;
-        gap: 12px;
-        justify-content: center;
+        gap: 8px;
       }
-      .chip {
-        padding: 10px 18px;
-        border-radius: 999px;
-        border: 1px solid var(--line-strong);
-        background: var(--surface);
-        font-size: 12.5px;
+      .mtags span {
+        font-size: 12px;
         font-weight: 700;
         color: var(--muted);
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid var(--linea);
+        border-radius: var(--radio);
+        padding: 5px 11px;
+        white-space: nowrap;
       }
 
-      /* ---------- CTA final ---------- */
-      .cta {
-        text-align: center;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 30px;
-        padding: 64px 34px;
-        color: var(--ink);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        box-shadow: 0 24px 48px -34px var(--shadow);
+      /* ---------- Cómo funciona: timeline vertical ---------- */
+      .tl {
+        max-width: 720px;
       }
-      .cta svg.mark {
-        width: 54px;
-        height: 46px;
-        margin-bottom: 22px;
+      .tl-row {
+        position: relative;
+        display: grid;
+        grid-template-columns: 66px 1fr;
+        gap: 24px;
+        padding-bottom: 36px;
+      }
+      .tl-row:last-child {
+        padding-bottom: 0;
+      }
+      .tl-row::before {
+        content: "";
+        position: absolute;
+        left: 22px;
+        top: 46px;
+        bottom: 0;
+        width: 1px;
+        background: var(--linea);
+      }
+      .tl-row:last-child::before {
+        display: none;
+      }
+      .tl-num {
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--linea);
+        border-radius: var(--radio);
+        background: var(--superficie);
+        font-weight: 900;
+        font-size: 16px;
+        color: var(--acento);
+      }
+      .tl-body h3 {
+        font-size: 19px;
+        font-weight: 900;
+        letter-spacing: -0.4px;
+        margin: 9px 0 6px;
+      }
+      .tl-body p {
+        color: var(--muted);
+        font-size: 14.5px;
+        max-width: 58ch;
+      }
+
+      /* ---------- Privacidad: declaración + tabla de especificación ---------- */
+      .privacy-copy {
+        grid-column: 1 / span 5;
+      }
+      .privacy-copy h2 {
+        font-size: clamp(28px, 3.6vw, 40px);
+        font-weight: 900;
+        letter-spacing: -1.6px;
+        line-height: 1.05;
+        margin-bottom: 16px;
+      }
+      .privacy-copy p {
+        color: var(--muted);
+        font-size: 15.5px;
+        max-width: 44ch;
+      }
+      .privacy-table {
+        grid-column: 7 / span 6;
+      }
+      .privacy-table .spec-row {
+        padding: 15px 0;
+        font-size: 13.5px;
+      }
+      .privacy-table dt {
+        width: 176px;
+      }
+
+      /* ---------- Descarga (CTA) ---------- */
+      .cta {
+        background: var(--superficie);
+        border: 1px solid var(--linea-sutil);
+        border-radius: var(--radio);
+        padding: 58px 48px;
+        max-width: 760px;
+      }
+      .cta .mark {
+        width: 52px;
+        height: 52px;
+        margin-bottom: 24px;
+      }
+      .cta .mark svg {
+        width: 32px;
+        height: 28px;
       }
       .cta h2 {
-        font-size: clamp(28px, 3.8vw, 44px);
+        font-size: clamp(30px, 4vw, 46px);
         font-weight: 900;
-        letter-spacing: -1.4px;
+        letter-spacing: -1.8px;
+        line-height: 1.02;
         margin-bottom: 16px;
       }
       .cta p {
-        max-width: 540px;
-        margin: 0 auto 30px;
         color: var(--muted);
-        font-size: 15px;
+        font-size: 15.5px;
+        max-width: 46ch;
+        margin-bottom: 28px;
+      }
+      .cta .tiny {
+        margin: 18px 0 0;
+        font-size: 12.5px;
+        color: var(--muted);
       }
 
       /* ---------- Footer ---------- */
-      footer {
-        border-top: 1px solid var(--line);
-        padding: 40px 0 54px;
-      }
-      .footer-inner {
+      .foot {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 20px;
+        border-top: 1px solid var(--linea-sutil);
+        padding-top: 34px;
+        padding-bottom: 54px;
       }
-      .footer-inner .brand-name {
-        font-size: 14px;
+      .foot-links {
+        display: flex;
+        gap: 24px;
       }
-      footer .muted {
+      .foot-links a {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--muted);
+        transition: color 0.2s var(--ease);
+      }
+      .foot-links a:hover {
+        color: var(--texto);
+      }
+      .foot-note {
         color: var(--muted);
         font-size: 12.5px;
       }
-
-      /* ---------- Reveal ---------- */
-      .reveal {
-        opacity: 0;
-        transform: translateY(26px);
-        transition:
-          opacity 0.7s var(--ease),
-          transform 0.7s var(--ease);
+      .foot-note a {
+        color: var(--texto);
+        border-bottom: 1px solid var(--linea);
+        transition: border-color 0.2s var(--ease);
       }
-      .reveal.in {
+      .foot-note a:hover {
+        border-color: var(--acento);
+      }
+
+      /* ---------- Reveal: un único fade-up escalonado ---------- */
+      .fade {
+        opacity: 0;
+        transform: translateY(18px);
+        transition:
+          opacity 0.6s var(--ease),
+          transform 0.6s var(--ease);
+      }
+      .fade.in {
         opacity: 1;
         transform: none;
       }
+      @media (prefers-reduced-motion: reduce) {
+        .fade {
+          opacity: 1;
+          transform: none;
+          transition: none;
+        }
+      }
 
       /* ---------- Responsive ---------- */
-      @media (max-width: 960px) {
-        .hero {
-          grid-template-columns: 1fr;
-          text-align: center;
-          padding-top: 52px;
-        }
-        .hero p.lead {
-          margin-left: auto;
-          margin-right: auto;
-        }
-        .hero-cta,
-        .hero-meta {
-          justify-content: center;
-        }
+      @media (max-width: 900px) {
         .nav-links {
           display: none;
         }
-        .grid-3 {
-          grid-template-columns: 1fr 1fr;
+        .hero {
+          padding: calc(var(--nav-h) + 52px) 0 64px;
         }
-        .flow {
-          grid-template-columns: 1fr 1fr;
+        .hero-copy {
+          grid-column: 1 / -1;
         }
-        .privacy {
-          grid-template-columns: 1fr;
-          padding: 34px;
+        .hero-rail {
+          grid-column: 1 / -1;
         }
-        .phone {
-          transform: scale(0.94);
+        .mrow {
+          grid-template-columns: 40px 1fr;
+          gap: 14px 18px;
+          padding: 24px 0;
         }
-      }
-      @media (max-width: 620px) {
-        .grid-3,
-        .grid-2,
-        .flow {
-          grid-template-columns: 1fr;
+        .mrow .mtags {
+          grid-column: 2 / -1;
         }
-        .nav-actions .btn {
-          display: none;
+        .privacy-copy,
+        .privacy-table {
+          grid-column: 1 / -1;
         }
-        section {
-          padding: 54px 0;
+        .privacy-table {
+          margin-top: 30px;
+        }
+        .privacy-table dt {
+          width: 140px;
+        }
+        .cta {
+          padding: 42px 26px;
         }
       }
     </style>
   </head>
-  <body id="top">
-    <!-- Logo reutilizable (colores originales del logo.svg) -->
+  <body>
+    <!-- Logo original (colores reales del logo.svg) -->
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <symbol id="logo-mark" viewBox="0 0 875 751">
         <path
           d="M532 359h78l54 1 1 3-15 22-12 17-14 19-11 14-13 16-8 10-12 14-13 15-16 17-7 7-7 8-15 14-11 11-8 7-11 10-11 9-15 13-10 8-18 14-14 10-9 6-4 4h-2l2-6 81-162 1-3-29 3-27 5-32 8-23 8-22 9-4 2-14 27-16 32-10 19-10 21-10 19-10 21-10 19-11 23-13 26-10 21-8 16-8 15H86l2-6 14-28 13-28 12-24 11-23 19-39 11-22 12-22 10-17 10-15 12-16 9-11 9-10 7-8 15-15 8-7 13-11 19-14 21-14 21-12 22-11 26-11 34-11 26-6 26-5 24-3 21-2z"
-          style="fill: var(--logo-navy)" />
+          fill="#133875" />
         <path
           d="M397 115h40l19 4 16 7 13 9 10 10 8 12 5 14v14l-3 6-5 4-22 10-16 8-21 11-23 13-22 13-20 13-20 14-16 13-10 8-13 11-15 14-6 5-6 7h-2l2-6 12-23 11-23 11-22 10-19 7-15-37 9-29 9-21 8-29 13-23 12-18 11-12 8-14 10-14 11-10 9-8 7-11 13-12 20-5 12-2 9v19l3 12 7 12 7 8 14 9 16 5 26 3h25l-2 6-14 27-20 40-5 2-27 3h-17l-24-3-19-5-16-7-10-6-10-8-7-7-10-14-8-16-4-14-1-5v-28l4-20 9-25 7-16 11-20 16-24 9-11 9-10 7-8 31-31 8-7 14-12 14-11 19-14 27-18 20-12 28-15 27-13 32-13 20-7 27-8 36-8z"
-          style="fill: var(--logo-navy)" />
+          fill="#133875" />
         <path
           d="M872 36h3l-2 6-12 19-13 21-11 18-12 20-13 21-12 19-12 20-12 19-16 26-12 19-13 20-15 24-9 14-1-4 9-36 9-41-45 19-30 13-28 12-24 10-26 11-34 14-26 11-34 14-26 11-30 12-46 17-30 13-28 15-12 8-19 13-15 13-8 7-16 15-8 8-9 11-12 15-12 17-8 13-1-2 12-25 15-29 11-18 22-33 14-19 11-13 9-11 9-9 7-8 16-16 11-9 10-9 17-13 18-13 15-10 21-12 34-18 116-58 19-10 16-8 35-17 19-10 32-16 21-10 17-9 32-16 25-12 19-10 56-28z"
-          style="fill: #37bb54" />
+          fill="#37bb54" />
         <path
           d="M532 359h78l54 1 1 3-15 22-12 17-14 19-11 14-13 16-8 10-12 14-13 15-16 17-7 7-7 8-15 14-11 11-8 7-11 10-11 9-15 13-10 8-18 14-14 10-5 2 2-4 10-11 7-8 11-12 7-8 9-10 9-11 12-14 10-13 12-15 10-14 13-18 10-15 9-15 10-16 12-21 5-12h-22l-27 1-34 3-29 4-35 8-33 10-29 11-29 14-17 9-22 13-18 13-15 11-10 8-12 11-13 12-12 11-8 8-9 11-9 10-10 13-9 11-13 18-13 20-11 19-10 16-6 11-1-2 20-41 14-29 13-26 12-22 10-17 10-15 12-16 9-11 9-10 7-8 15-15 8-7 13-11 19-14 21-14 21-12 22-11 26-11 34-11 26-6 26-5 24-3 21-2z"
-          style="fill: #37bb54" />
+          fill="#37bb54" />
         <path
           d="M383 0h175l23 3 13 5 10 6 12 12 8 16 3 16-1 17-4 15-6 12-9 13-8 16-5 9-7 6-21 12-13 7-4-2-8-17-9-14-9-11-10-9-14-8-14-6-6-3-3-4-4-18-6-12-9-10-16-11-15-10-35-23-8-5z"
-          style="fill: var(--logo-navy)" />
+          fill="#133875" />
       </symbol>
     </svg>
 
-    <!-- Navegación -->
+    <!-- Nav -->
     <header class="nav">
-      <a class="brand" href="#top">
-        <svg viewBox="0 0 875 751"><use href="#logo-mark" /></svg>
-        <span class="brand-name">DIARIO <b>FIT</b></span>
-      </a>
-      <nav class="nav-links">
-        <a href="#features">Funciones</a>
-        <a href="#screens">Cómo funciona</a>
-        <a href="#privacy">Privacidad</a>
-      </nav>
-      <div class="nav-actions">
-        <button
-          class="icon-btn"
-          id="themeToggle"
-          aria-label="Cambiar tema"
-          title="Cambiar tema">
-          <svg
-            id="themeIcon"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round">
-            <circle cx="12" cy="12" r="4" />
-            <path
-              d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-          </svg>
-        </button>
-        <a class="btn btn-primary" href="#cta">Descargar</a>
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top" aria-label="Diario Fit, inicio">
+          <span class="mark">
+            <svg viewBox="0 0 875 751"><use href="#logo-mark" /></svg>
+          </span>
+          <b>DIARIO <i>FIT</i></b>
+        </a>
+        <nav class="nav-links">
+          <a href="#funciones">Funciones</a>
+          <a href="#como-funciona">Cómo funciona</a>
+          <a href="#privacidad">Privacidad</a>
+        </nav>
+        <a class="btn" href="#descarga">Descargar</a>
       </div>
     </header>
 
-    <!-- Hero -->
-    <div class="wrap">
+    <main id="top">
+      <!-- Hero -->
       <section class="hero">
-        <div>
-          <span class="eyebrow"
-            ><span class="dot"></span> Offline-first · Android</span
-          >
-          <h1>
-            Entrena con un diario <span class="accent">que no se pierde</span> y
-            que nadie más ve.
-          </h1>
-          <p class="lead">
-            Diario Fit registra tus rutinas, cada serie con peso, repeticiones y
-            RIR, tu progreso, tus récords y tus hábitos de salud. Todo se guarda
-            cifrado en tu dispositivo: sin cuentas, sin nube, sin excusas.
-          </p>
-          <div class="hero-cta">
-            <a class="btn btn-primary" href="#features">Ver funciones</a>
-            <a class="btn btn-glass" href="#privacy">Cómo cuido tus datos</a>
+        <div class="wrap grid12">
+          <div class="hero-copy" data-stagger>
+            <h1 class="fade">
+              Registra cada serie con peso, reps y RIR sin depender de ninguna
+              nube.
+            </h1>
+            <p class="lead fade">
+              Diario Fit guarda tus rutinas, tu progreso y tus hábitos de salud
+              en una base de datos local. Sin cuentas, sin servidores, sin
+              suscripciones.
+            </p>
+            <div class="hero-actions fade">
+              <a class="btn" href="#descarga">
+                Descargar para Android
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true">
+                  <path d="M12 3v12M7 11l5 5 5-5M4 21h16" />
+                </svg>
+              </a>
+              <a class="tlink" href="#funciones">Ver todo lo que hace</a>
+            </div>
+            <dl class="spec fade">
+              <div class="spec-row">
+                <dt>Almacenamiento</dt>
+                <dd>Base de datos SQLite en tu teléfono</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Cuenta</dt>
+                <dd>No. Nada que registrar</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Exportación</dt>
+                <dd>Backup JSON, historial CSV y resumen PDF</dd>
+              </div>
+            </dl>
           </div>
-          <div class="hero-meta">
-            <span
-              ><svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M20 6 9 17l-5-5" />
-              </svg>
-              100% local</span
-            >
-            <span
-              ><svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M20 6 9 17l-5-5" />
-              </svg>
-              Sin registro</span
-            >
-            <span
-              ><svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M20 6 9 17l-5-5" />
-              </svg>
-              Backup y export verificado</span
-            >
-          </div>
-        </div>
 
-        <div class="phone-stage">
-          <div class="phone">
-            <div class="screen">
-              <div class="screen-head">
+          <!-- Previsualización real de una sesión (HTML/CSS) -->
+          <div class="hero-rail">
+            <div class="session fade">
+              <div class="session-head">
+                <span class="day">LUNES · SESIÓN 12</span>
+                <span class="tags">Torso · Empuje</span>
+              </div>
+              <div class="focus">
+                <div class="k">RUTINA DE HOY</div>
+                <h3>Press banca</h3>
+                <p>Precargado con lo que hiciste la última vez.</p>
+              </div>
+              <div class="ex">
                 <div>
-                  <div class="eyebrow2">LUNES</div>
-                  <h3>Entrenar</h3>
+                  <div class="name">Press banca</div>
+                  <div class="meta">4 × 8–12 · RIR 2 · 90s</div>
                 </div>
-                <div class="mini-logo">
-                  <svg viewBox="0 0 875 751"><use href="#logo-mark" /></svg>
-                </div>
+                <span class="delta">+2,5 kg</span>
               </div>
-
-              <div class="today-card">
-                <div class="kick">RUTINA DE HOY</div>
-                <h4>Torso · Empuje</h4>
-                <p>5 ejercicios listos, precargados con tu historial.</p>
-                <span class="go">Iniciar rutina de hoy →</span>
+              <div class="ex">
+                <div>
+                  <div class="name">Press inclinado</div>
+                  <div class="meta">3 × 10–12 · RIR 1 · 75s</div>
+                </div>
+                <span class="delta">= 32 kg</span>
               </div>
-
-              <div class="mini-card">
-                <div class="row">
-                  <div>
-                    <div class="t">Press banca</div>
-                    <div class="m">4 series · 8–12 reps · RIR 2</div>
-                  </div>
-                  <span class="badge">+2,5 kg</span>
+              <div class="ex">
+                <div>
+                  <div class="name">Aperturas</div>
+                  <div class="meta">3 × 12–15 · RIR 1 · 60s</div>
                 </div>
-                <div class="m" style="margin-top: 9px">
-                  Última vez · 80 kg × 10 · RIR 2
-                </div>
-              </div>
-
-              <div class="mini-card" style="flex: 1">
-                <div class="row">
-                  <div class="t">Progreso</div>
-                  <span class="badge">Últimas 6 ses.</span>
-                </div>
-                <div class="bars">
-                  <i style="height: 42%"></i>
-                  <i style="height: 56%"></i>
-                  <i style="height: 64%"></i>
-                  <i style="height: 92%"></i>
-                  <i style="height: 78%"></i>
-                  <i style="height: 86%"></i>
-                </div>
+                <span class="delta">+1 kg</span>
               </div>
             </div>
           </div>
         </div>
       </section>
-    </div>
 
-    <!-- Funciones -->
-    <div class="wrap">
-      <section id="features">
-        <div class="sec-head reveal">
-          <span class="eyebrow"
-            ><span class="dot"></span> Todo lo que hace</span
-          >
-          <h2>Un entrenador serio, sin la fricción de las apps "sociales".</h2>
-          <p>
-            Diseñada para quien quiere entender su progreso, no para llenar un
-            feed. Cada pantalla trabaja para ti.
-          </p>
-        </div>
-
-        <div class="grid grid-3">
-          <article class="card reveal">
-            <div class="ico">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M6.5 6.5 17 17M4 4l3 3M20 20l-3-3M15 3l6 6M3 15l6 6" />
-              </svg>
-            </div>
-            <h3>Rutinas y plantillas</h3>
-            <p>
-              Arma tus plantillas, asígnalas a los días de la semana y olvídate
-              de reescribirlas.
-            </p>
-            <ul>
-              <li>Supersets y circuitos</li>
-              <li>Reordenar ejercicios con arrastrar</li>
-              <li>Duplicar rutinas en un toque</li>
-            </ul>
-          </article>
-
-          <article class="card reveal">
-            <div class="ico">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M4 19.5V6a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z" />
-                <path d="M8 8h8M8 12h6" />
-              </svg>
-            </div>
-            <h3>Biblioteca de ejercicios</h3>
-            <p>
-              Catálogo con grupo muscular, equipo, instrucciones y alternativas.
-              Añade los tuyos.
-            </p>
-            <ul>
-              <li>Búsqueda y filtros por músculo</li>
-              <li>Alternativas por ejercicio</li>
-              <li>Entradas personalizadas</li>
-            </ul>
-          </article>
-
-          <article class="card reveal">
-            <div class="ico">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 7v5l3 2" />
-              </svg>
-            </div>
-            <h3>Registro con contexto</h3>
-            <p>
-              Cada serie guarda peso, repeticiones y RIR, con la referencia de
-              la última vez y temporizador de descanso.
-            </p>
-            <ul>
-              <li>Valores de la sesión anterior</li>
-              <li>Temporizador y pantalla siempre activa</li>
-              <li>Notas por ejercicio y conclusiones</li>
-            </ul>
-          </article>
-
-          <article class="card reveal">
-            <div class="ico">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M12 2s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
-              </svg>
-            </div>
-            <h3>Hábitos de salud</h3>
-            <p>
-              Registra sueño, energía, hidratación, suplementos y molestias
-              junto a tu sesión.
-            </p>
-            <ul>
-              <li>Escala de energía 1–5</li>
-              <li>Agua y sueño previo</li>
-              <li>Afecta tus sugerencias de progresión</li>
-            </ul>
-          </article>
-
-          <article class="card reveal">
-            <div class="ico">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M3 17l5-6 4 3 5-7 4 4" />
-                <path d="M3 21h18" />
-              </svg>
-            </div>
-            <h3>Progreso real</h3>
-            <p>
-              Gráficas por ejercicio, récords personales, consistencia semanal y
-              volumen por grupo muscular.
-            </p>
-            <ul>
-              <li>Peso, reps y volumen</li>
-              <li>Tendencia de peso corporal suavizada</li>
-              <li>Récords detectados automáticamente</li>
-            </ul>
-          </article>
-
-          <article class="card reveal">
-            <div class="ico">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <path d="M7 10l5 5 5-5M12 15V3" />
-              </svg>
-            </div>
-            <h3>Tus datos, con respaldo</h3>
-            <p>
-              Backups JSON inmutables, exportación CSV del historial completo y
-              un resumen en PDF.
-            </p>
-            <ul>
-              <li>Restauración fiel, sin alterar el estado</li>
-              <li>Exportaciones verificadas</li>
-              <li>Bloqueo con biometría y modo presentación</li>
-            </ul>
-          </article>
-        </div>
-      </section>
-    </div>
-
-    <!-- Cómo funciona -->
-    <div class="wrap">
-      <section id="screens">
-        <div class="sec-head reveal">
-          <span class="eyebrow"><span class="dot"></span> Cómo funciona</span>
-          <h2>De la plantilla al récord, en cuatro pasos.</h2>
-          <p>
-            Cinco pestañas que siguen tu flujo real de entrenamiento, de
-            principio a fin.
-          </p>
-        </div>
-        <div class="flow">
-          <div class="step reveal">
-            <div class="num">1</div>
-            <h3>Planifica</h3>
-            <p>
-              Crea rutinas, asígnalas a días y arma supersets o circuitos desde
-              la biblioteca.
+      <!-- Funciones -->
+      <section id="funciones" class="section">
+        <div class="wrap">
+          <div class="sec-head" data-stagger>
+            <span class="kick fade">Lo que hace</span>
+            <h2 class="fade">
+              Seis piezas que cubren el entrenamiento de principio a fin.
+            </h2>
+            <p class="fade">
+              Cada bloque funciona sin conexión, escribe sobre la misma base de
+              datos local y alimenta al siguiente.
             </p>
           </div>
-          <div class="step reveal">
-            <div class="num">2</div>
-            <h3>Entrena</h3>
-            <p>
-              La rutina de hoy se precarga con tu historial y te sugiere
-              sobrecarga progresiva explicada.
-            </p>
-          </div>
-          <div class="step reveal">
-            <div class="num">3</div>
-            <h3>Registra</h3>
-            <p>
-              Sueño, energía, agua, suplementos y notas: el contexto que explica
-              tus resultados.
-            </p>
-          </div>
-          <div class="step reveal">
-            <div class="num">4</div>
-            <h3>Analiza</h3>
-            <p>
-              Revisa tus gráficas, récords y consistencia, y respalda todo con
-              un par de toques.
-            </p>
-          </div>
-        </div>
-      </section>
-    </div>
 
-    <!-- Privacidad -->
-    <div class="wrap">
-      <section id="privacy">
-        <div class="privacy reveal">
-          <div>
-            <span class="eyebrow"
-              ><span class="dot"></span> Privacidad por diseño</span
-            >
-            <h2>Tus datos de entrenamiento se quedan contigo.</h2>
-            <p>
-              Diario Fit es offline-first: no hay cuenta, no hay servidores que
-              reciban tu historial. Tú decides cuándo y cómo lo compartes.
-            </p>
-            <a class="btn btn-primary" href="#cta">Empezar ahora</a>
-          </div>
-          <div class="privacy-list">
-            <div class="privacy-item">
-              <div class="pico">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round">
-                  <rect x="3" y="11" width="18" height="10" rx="2" />
-                  <path d="M7 11V8a5 5 0 0 1 10 0v3" />
-                </svg>
-              </div>
+          <div class="manifest" data-stagger>
+            <article class="mrow fade">
+              <span class="n">01</span>
               <div>
-                <strong>Sin cuentas ni nube</strong
-                ><span
-                  >Todo el historial vive en una base de datos local de tu
-                  dispositivo.</span
-                >
+                <h3>Rutinas a tu medida</h3>
+                <p>
+                  Arma la semana con los ejercicios que quieras, combínalos en
+                  superseries o circuitos y reordénalos arrastrando hasta que la
+                  sesión quede como la piensas.
+                </p>
+              </div>
+              <div class="mtags">
+                <span>Semanal</span><span>Superseries</span
+                ><span>Circuitos</span><span>Arrastrar y soltar</span>
+              </div>
+            </article>
+
+            <article class="mrow fade">
+              <span class="n">02</span>
+              <div>
+                <h3>Biblioteca de ejercicios</h3>
+                <p>
+                  Cada ejercicio trae grupo muscular, equipo e instrucciones,
+                  con alternativas para cuando la máquina está ocupada. Si falta
+                  uno, lo creas tú.
+                </p>
+              </div>
+              <div class="mtags">
+                <span>Grupo muscular</span><span>Equipo</span
+                ><span>Alternativas</span><span>Ejercicios propios</span>
+              </div>
+            </article>
+
+            <article class="mrow fade">
+              <span class="n">03</span>
+              <div>
+                <h3>Registro serie a serie</h3>
+                <p>
+                  La sesión llega precargada con lo que moviste la última vez.
+                  Anotas peso, repeticiones, RIR y notas, el temporizador de
+                  descanso avanza solo y una sugerencia te explica qué subir.
+                </p>
+              </div>
+              <div class="mtags">
+                <span>Valores previos</span><span>RIR</span
+                ><span>Temporizador</span><span>Notas</span>
+              </div>
+            </article>
+
+            <article class="mrow fade">
+              <span class="n">04</span>
+              <div>
+                <h3>Seguimiento de salud</h3>
+                <p>
+                  Fuera del gimnasio también registras sueño, energía,
+                  molestias, agua, suplementos y medidas corporales, para ver el
+                  contexto detrás de cada sesión.
+                </p>
+              </div>
+              <div class="mtags">
+                <span>Sueño</span><span>Energía</span><span>Agua</span
+                ><span>Medidas</span>
+              </div>
+            </article>
+
+            <article class="mrow fade">
+              <span class="n">05</span>
+              <div>
+                <h3>Progreso real</h3>
+                <p>
+                  Gráficas de lo que levantas, récords personales, consistencia
+                  semanal, volumen por grupo muscular y una tendencia de peso
+                  corporal suavizada para leerla sin ruido.
+                </p>
+              </div>
+              <div class="mtags">
+                <span>Gráficas</span><span>Récords</span
+                ><span>Consistencia</span><span>Volumen</span>
+              </div>
+            </article>
+
+            <article class="mrow fade">
+              <span class="n">06</span>
+              <div>
+                <h3>Tus datos, portables</h3>
+                <p>
+                  Exportas un backup completo en JSON, el historial de sesiones
+                  en CSV y un resumen en PDF. Tú decides qué guardar y dónde.
+                </p>
+              </div>
+              <div class="mtags">
+                <span>Backup JSON</span><span>Historial CSV</span
+                ><span>Resumen PDF</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cómo funciona -->
+      <section id="como-funciona" class="section">
+        <div class="wrap">
+          <div class="sec-head" data-stagger>
+            <span class="kick fade">Cómo funciona</span>
+            <h2 class="fade">Del primer día a la progresión.</h2>
+          </div>
+
+          <div class="tl" data-stagger>
+            <div class="tl-row fade">
+              <span class="tl-num">1</span>
+              <div class="tl-body">
+                <h3>Montas tu rutina</h3>
+                <p>
+                  Eliges ejercicios de la biblioteca o creas los tuyos, los
+                  repartes por día de la semana y ajustas series, repeticiones y
+                  descanso.
+                </p>
               </div>
             </div>
-            <div class="privacy-item">
-              <div class="pico">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                </svg>
-              </div>
-              <div>
-                <strong>Bloqueo con biometría</strong
-                ><span
-                  >Protege tu diario con huella o el desbloqueo de tu
-                  teléfono.</span
-                >
+            <div class="tl-row fade">
+              <span class="tl-num">2</span>
+              <div class="tl-body">
+                <h3>Abres la sesión del día</h3>
+                <p>
+                  Cada ejercicio aparece con el peso y las repeticiones de la
+                  última vez que lo hiciste, listo para comparar.
+                </p>
               </div>
             </div>
-            <div class="privacy-item">
-              <div class="pico">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round">
-                  <path d="M4 4v6h6M20 20v-6h-6" />
-                  <path d="M20 10a8 8 0 0 0-14-3M4 14a8 8 0 0 0 14 3" />
-                </svg>
-              </div>
-              <div>
-                <strong>Respaldo y restauración fiel</strong
-                ><span
-                  >Exporta JSON/CSV/PDF sin que el proceso altere el estado de
-                  tus datos.</span
-                >
+            <div class="tl-row fade">
+              <span class="tl-num">3</span>
+              <div class="tl-body">
+                <h3>Registras mientras entrenas</h3>
+                <p>
+                  Anotas cada serie, dejas RIR y notas, y el temporizador de
+                  descanso se encarga del resto. Nada depende de la señal.
+                </p>
               </div>
             </div>
-            <div class="privacy-item">
-              <div class="pico">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round">
-                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              </div>
-              <div>
-                <strong>Modo presentación</strong
-                ><span
-                  >Un interruptor para demos y auditorías que oculta rastros de
-                  manipulación.</span
-                >
+            <div class="tl-row fade">
+              <span class="tl-num">4</span>
+              <div class="tl-body">
+                <h3>Ves hacia dónde vas</h3>
+                <p>
+                  Al cerrar la sesión, las gráficas, los récords y las
+                  sugerencias se actualizan para decirte qué tocar la próxima
+                  vez.
+                </p>
               </div>
             </div>
           </div>
         </div>
       </section>
-    </div>
 
-    <!-- Stack -->
-    <div class="wrap">
-      <section>
-        <div
-          class="sec-head reveal"
-          style="margin: 0 auto 34px; text-align: center">
-          <h2>Construida con tecnología de producción.</h2>
-          <p>
-            Rendimiento nativo, animaciones fluidas y tipado estricto de extremo
-            a extremo.
-          </p>
-        </div>
-        <div class="tech reveal">
-          <span class="chip">React Native</span>
-          <span class="chip">Expo · Expo Router</span>
-          <span class="chip">SQLite local</span>
-          <span class="chip">TypeScript estricto</span>
-          <span class="chip">Android · EAS Build</span>
-          <span class="chip">Tema claro y oscuro</span>
+      <!-- Privacidad -->
+      <section id="privacidad" class="section">
+        <div class="wrap grid12">
+          <div class="privacy-copy" data-stagger>
+            <span class="kick fade">Privacidad</span>
+            <h2 class="fade">Tus datos no salen de tu teléfono.</h2>
+            <p class="fade">
+              Diario Fit no tiene servidores, ni cuentas, ni analíticas. Todo lo
+              que registras se queda en el dispositivo donde lo escribiste, y
+              solo se mueve cuando tú exportas una copia.
+            </p>
+          </div>
+          <div class="privacy-table fade">
+            <dl class="spec">
+              <div class="spec-row">
+                <dt>Dónde viven los datos</dt>
+                <dd>Base de datos SQLite en tu propio teléfono</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Cuenta o registro</dt>
+                <dd>No existe. Abres la app y entrenas</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Sincronización en la nube</dt>
+                <dd>No hay. La app funciona sin conexión</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Rastreo o publicidad</dt>
+                <dd>Ninguno</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Copias de seguridad</dt>
+                <dd>Manuales, las inicias tú y quedan en tu equipo</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Permisos que pide</dt>
+                <dd>Almacenamiento para exportar y, opcional, recordatorios</dd>
+              </div>
+            </dl>
+          </div>
         </div>
       </section>
-    </div>
 
-    <!-- CTA final -->
-    <div class="wrap">
-      <section id="cta" style="padding-top: 20px">
-        <div class="cta reveal">
-          <svg class="mark" viewBox="0 0 875 751">
-            <use href="#logo-mark" />
-          </svg>
-          <h2>Lleva tu entrenamiento en serio.</h2>
-          <p>
-            Descarga Diario Fit y empieza a registrar con rigor hoy mismo. Tus
-            datos nunca salen de tu dispositivo.
-          </p>
-          <a
-            class="btn btn-primary"
-            href="https://github.com/achacona1998/diario-fit-android/releases/latest/download/diariofit.apk"
-            download
-            >Descargar para Android</a
-          >
+      <!-- Descarga -->
+      <section id="descarga" class="section">
+        <div class="wrap">
+          <div class="cta fade" data-stagger>
+            <span class="mark">
+              <svg viewBox="0 0 875 751"><use href="#logo-mark" /></svg>
+            </span>
+            <h2>Empieza a registrar tu próxima sesión.</h2>
+            <p>
+              Descarga el APK y entrena sin conexión desde el primer día. Tus
+              datos se quedan contigo.
+            </p>
+            <a
+              class="btn"
+              href="https://github.com/achacona1998/diario-fit-android/releases/latest/download/diariofit.apk">
+              Descargar para Android
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path d="M12 3v12M7 11l5 5 5-5M4 21h16" />
+              </svg>
+            </a>
+            <p class="tiny">
+              Android 8 o superior. Instala el APK desde el archivo que se
+              descarga.
+            </p>
+          </div>
         </div>
       </section>
-    </div>
+    </main>
 
     <!-- Footer -->
-    <footer>
-      <div class="wrap footer-inner">
-        <a class="brand" href="#top">
-          <svg viewBox="0 0 875 751" style="width: 26px; height: 22px">
-            <use href="#logo-mark" />
-          </svg>
-          <span class="brand-name">DIARIO <b>FIT</b></span>
-        </a>
-        <span class="muted"
-          >Hecho por Achadev · Entrenamiento privado y offline-first.</span
+    <footer class="wrap foot">
+      <a class="brand" href="#top" aria-label="Diario Fit, inicio">
+        <span class="mark">
+          <svg viewBox="0 0 875 751"><use href="#logo-mark" /></svg>
+        </span>
+        <b>DIARIO <i>FIT</i></b>
+      </a>
+      <nav class="foot-links">
+        <a href="#funciones">Funciones</a>
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#privacidad">Privacidad</a>
+        <a href="#descarga">Descargar</a>
+      </nav>
+      <p class="foot-note">
+        Hecho por Achadev ·
+        <a href="https://github.com/achacona1998/diario-fit-android"
+          >Código abierto en GitHub</a
         >
-      </div>
+      </p>
     </footer>
 
     <script>
-      // Tema claro/oscuro (paridad con la app)
-      const root = document.documentElement;
-      const toggle = document.getElementById("themeToggle");
-      const icon = document.getElementById("themeIcon");
-      const sun =
-        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
-      const moon = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
-
-      function setTheme(mode) {
-        root.setAttribute("data-theme", mode);
-        icon.innerHTML = mode === "dark" ? sun : moon;
-        try {
-          localStorage.setItem("diariofit-theme", mode);
-        } catch (e) {}
-      }
-
-      let saved = null;
-      try {
-        saved = localStorage.getItem("diariofit-theme");
-      } catch (e) {}
-      setTheme(saved || "dark");
-
-      toggle.addEventListener("click", () => {
-        setTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      // Reveal: un fade-up escalonado (≈80 ms) disparado al entrar en pantalla
+      document.querySelectorAll("[data-stagger]").forEach((group) => {
+        const kids = [...group.children].filter((c) =>
+          c.classList.contains("fade"),
+        );
+        kids.forEach((c, i) => {
+          c.style.transitionDelay = i * 80 + "ms";
+        });
       });
 
-      // Reveal al hacer scroll
-      const observer = new IntersectionObserver(
+      const io = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
             if (entry.isIntersecting) {
               entry.target.classList.add("in");
-              observer.unobserve(entry.target);
+              io.unobserve(entry.target);
             }
           });
         },
-        { threshold: 0.16, rootMargin: "0px 0px -40px 0px" },
+        { threshold: 0.15, rootMargin: "0px 0px -40px 0px" },
       );
-
-      document
-        .querySelectorAll(".reveal")
-        .forEach((el) => observer.observe(el));
+      document.querySelectorAll(".fade").forEach((el) => io.observe(el));
     </script>
   </body>
 </html>
