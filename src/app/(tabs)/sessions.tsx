@@ -1,6 +1,7 @@
 import { Card, SectionTitle } from "../../components/ui";
 import { useThemeStyles } from "../../hooks/useTheme";
 import { Alert, Text } from "react-native";
+import { useState } from "react";
 import type { WorkoutSession } from "../../database";
 import {
   displayNumber,
@@ -8,6 +9,7 @@ import {
   sessionDuration,
 } from "../../utils/workout";
 import { SessionCard } from "../../components/WorkoutParts";
+import SessionEditorModal from "../../components/SessionEditorModal";
 import { useWorkout } from "../../hooks/useWorkout";
 import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
@@ -21,10 +23,27 @@ export default function SessionsScreen() {
     removeSession,
   } = useWorkout();
   const { styles } = useThemeStyles();
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const editingSession = editingSessionId
+    ? ([...weekSessions, ...sessions].find(
+        (session) => session.id === editingSessionId,
+      ) ?? null)
+    : null;
+  const openEditor = presentationMode
+    ? undefined
+    : (session: WorkoutSession) => setEditingSessionId(session.id);
   function renderHeader(title: string, subtitle: string) {
     return <ScreenHeader title={title} subtitle={subtitle} />;
   }
-  return <ScreenContainer>{renderSessions()}</ScreenContainer>;
+  return (
+    <ScreenContainer>
+      {renderSessions()}
+      <SessionEditorModal
+        session={editingSession}
+        onClose={() => setEditingSessionId(null)}
+      />
+    </ScreenContainer>
+  );
 
   function renderSessions() {
     const days = weekSessions;
@@ -47,6 +66,7 @@ export default function SessionsScreen() {
                 key={session.id}
                 session={session}
                 onOpen={() => showSessionAlert(session)}
+                onEdit={openEditor ? () => openEditor(session) : undefined}
                 onDelete={
                   presentationMode
                     ? undefined
@@ -78,6 +98,7 @@ export default function SessionsScreen() {
               key={session.id}
               session={session}
               onOpen={() => showSessionAlert(session)}
+              onEdit={openEditor ? () => openEditor(session) : undefined}
               onDelete={
                 presentationMode
                   ? undefined

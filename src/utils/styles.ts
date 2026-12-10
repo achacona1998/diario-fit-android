@@ -965,6 +965,8 @@ export function createStyles(COLORS: typeof LIGHT_COLORS) {
       fontStyle: "italic",
       marginTop: 7,
     },
+    editorExercise: { marginTop: 16 },
+    auditChange: { marginTop: 4, marginBottom: 0, color: COLORS.ink },
     measureCard: { paddingVertical: 15 },
     metricGrid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
     metricCell: { width: "50%", paddingVertical: 8, paddingRight: 6 },

@@ -32,7 +32,7 @@ export function SetLine({
   onSave: (set: WorkoutSet) => Promise<void>;
   onCopy?: () => void;
   onDelete?: () => void;
-  onComplete: (set: WorkoutSet) => void;
+  onComplete?: (set: WorkoutSet) => void;
   weightUnit: string;
   bodyweight?: boolean;
   timed?: boolean;
@@ -257,26 +257,28 @@ export function SetLine({
               </Pressable>
             </View>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Guardar serie ${set.setNumber} e iniciar descanso`}
-            style={styles.checkButton}
-            onPress={() => {
-              const updated = updatedSet();
-              void onSave(updated)
-                .then(() => {
-                  void Haptics.selectionAsync().catch((caught: unknown) =>
-                    console.warn(
-                      "No se pudo emitir la respuesta háptica.",
-                      caught,
-                    ),
-                  );
-                  onComplete(updated);
-                })
-                .catch(reportSaveError);
-            }}>
-            <Text style={styles.checkText}>✓</Text>
-          </Pressable>
+          {onComplete ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Guardar serie ${set.setNumber} e iniciar descanso`}
+              style={styles.checkButton}
+              onPress={() => {
+                const updated = updatedSet();
+                void onSave(updated)
+                  .then(() => {
+                    void Haptics.selectionAsync().catch((caught: unknown) =>
+                      console.warn(
+                        "No se pudo emitir la respuesta háptica.",
+                        caught,
+                      ),
+                    );
+                    onComplete?.(updated);
+                  })
+                  .catch(reportSaveError);
+              }}>
+              <Text style={styles.checkText}>✓</Text>
+            </Pressable>
+          ) : null}
         </View>
         <View style={styles.setSecondaryFields}>
           <View style={styles.setField}>
@@ -311,10 +313,12 @@ export function SetLine({
 export function SessionCard({
   session,
   onOpen,
+  onEdit,
   onDelete,
 }: {
   session: WorkoutSession;
   onOpen: () => void;
+  onEdit?: () => void;
   onDelete?: () => void;
 }) {
   const { styles } = useThemeStyles();
@@ -358,6 +362,17 @@ export function SessionCard({
             series
           </Text>
         </View>
+        {onEdit ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Editar ${session.name}`}
+            onPress={(event) => {
+              event.stopPropagation();
+              onEdit();
+            }}>
+            <Text style={styles.actionText}>Editar</Text>
+          </Pressable>
+        ) : null}
         {onDelete ? (
           <Pressable
             onPress={(event) => {
