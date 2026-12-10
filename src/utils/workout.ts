@@ -509,7 +509,10 @@ export function buildProgressionSuggestion({
   ) {
     const bodyweightExercise = isBodyweightExercise(exercise);
     if (bodyweightExercise || latestWeight === null || latestWeight <= 0) {
-      return "Propuesta: conserva la carga y progresa con repeticiones o dificultad. Motivo: alcanzaste el rango objetivo en dos sesiones; no se sugiere aumentar una carga corporal o nula.";
+      const timedExercise = isTimedExercise(exercise);
+      const target = exercise.maxReps + 2;
+      const unit = timedExercise ? "segundos" : "repeticiones";
+      return `Propuesta: sube a ${target} ${unit} por serie o pasa a una variante más difícil. Motivo: alcanzaste el rango objetivo en dos sesiones con peso corporal o sin carga; no se sugiere añadir carga.`;
     }
     const step = weightUnit === "kg" ? 1.25 : 2.5;
     return `Propuesta: prueba ${displayNumber(latestWeight + step, 2)} ${weightUnit}. Motivo: completaste todas las series en el máximo del rango y con RIR superior al objetivo en las dos últimas sesiones. Confirma la carga antes de usarla.`;
@@ -523,6 +526,60 @@ export function buildProgressionSuggestion({
       ? "alguna serie quedó bajo el rango o el RIR objetivo"
       : "la progresión aún no se repite en dos sesiones consecutivas";
   return `Propuesta: mantén ${loadLabel} e intenta completar el rango con el RIR objetivo. Motivo: ${reason}.`;
+}
+
+export function buildStagnationHint({
+  exercise,
+  sessions,
+  weightUnit,
+}: {
+  exercise: WorkoutExercise;
+  sessions: WorkoutSession[];
+  weightUnit: string;
+}): string | null {
+  const bodyweight = isBodyweightExercise(exercise);
+  const timed = isTimedExercise(exercise);
+  const exerciseName = exercise.name.trim().toLocaleLowerCase("es");
+  const history = sessions
+    .filter((session) => session.status === "completed")
+    .sort((left, right) => right.date.localeCompare(left.date))
+    .flatMap((session) => {
+      const historical = session.exercises.find(
+        (item) =>
+          (exercise.libraryExerciseId &&
+            item.libraryExerciseId === exercise.libraryExerciseId) ||
+          item.name.trim().toLocaleLowerCase("es") === exerciseName,
+      );
+      if (!historical) return [];
+      const sets = historical.sets.filter((set) => set.reps !== null);
+      if (!sets.length) return [];
+      return [
+        {
+          bestWeight: sets.reduce(
+            (max, set) => Math.max(max, set.weight ?? 0),
+            0,
+          ),
+          bestReps: sets.reduce((max, set) => Math.max(max, set.reps ?? 0), 0),
+        },
+      ];
+    })
+    .slice(0, 3);
+  if (history.length < 3) return null;
+  const useReps = bodyweight || timed;
+  const metric = history.map((item) =>
+    useReps ? item.bestReps : item.bestWeight,
+  );
+  if (metric.every((value) => value <= 0)) return null;
+  const [latest, middle, oldest] = metric;
+  const unit = timed ? "segundos" : useReps ? "repeticiones" : weightUnit;
+  const digits = useReps ? 0 : 1;
+  if (latest < middle && middle <= oldest) {
+    return `Señal de fatiga: tu mejor marca de ${exercise.name} bajó respecto a la sesión anterior. Considera una descarga (deload) o revisar descanso y sueño.`;
+  }
+  if (latest <= middle && latest <= oldest) {
+    return `Meseta en ${exercise.name}: tres sesiones sin superar tu mejor marca (${displayNumber(oldest, digits)} ${unit}). Prueba una variante más difícil, más volumen o una descarga.`;
+  }
+  return null;
 }
 
 export function exerciseGroupLabel(

@@ -170,6 +170,13 @@ export function createStyles(COLORS: typeof LIGHT_COLORS) {
       marginTop: 6,
       lineHeight: 15,
     },
+    stagnationText: {
+      color: COLORS.red,
+      fontSize: 10,
+      fontWeight: "700",
+      marginTop: 4,
+      lineHeight: 15,
+    },
     scheduleRow: {
       minHeight: 39,
       flexDirection: "row",

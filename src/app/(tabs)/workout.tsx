@@ -15,6 +15,7 @@ import { useKeepAwake } from "expo-keep-awake";
 import {
   ENERGY_LEVELS,
   buildProgressionSuggestion,
+  buildStagnationHint,
   findPreviousExercise,
   formatDate,
   parseOptionalDecimal,
@@ -292,6 +293,11 @@ export default function WorkoutScreen() {
             energyRating,
             sleepHours: parseOptionalDecimal(sleepHoursInput),
           });
+          const stagnation = buildStagnationHint({
+            exercise,
+            sessions,
+            weightUnit,
+          });
           return (
             <View
               key={exercise.id}
@@ -347,6 +353,9 @@ export default function WorkoutScreen() {
                       />
                     ) : null}
                     <Text style={styles.suggestionText}>{suggestion}</Text>
+                    {stagnation ? (
+                      <Text style={styles.stagnationText}>{stagnation}</Text>
+                    ) : null}
                   </View>
                   {!presentationMode ? (
                     <Pressable

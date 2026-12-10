@@ -475,8 +475,8 @@ export default function ProgressScreen() {
             Volumen por grupo muscular · esta semana
           </Text>
           <Text style={styles.metaText}>
-            Volumen = peso × repeticiones. Cada ejercicio se atribuye a su grupo
-            principal.
+            Volumen = peso × repeticiones (solo carga externa). Cada ejercicio
+            se atribuye a su grupo principal.
           </Text>
           {thisWeekMuscleVolume.length ? (
             thisWeekMuscleVolume.slice(0, 6).map((item) => (
@@ -484,7 +484,8 @@ export default function ProgressScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.exerciseName}>{item.muscleGroup}</Text>
                   <Text style={styles.metaText}>
-                    {item.completedSets} series completas
+                    {item.completedSets} series · {item.weightedSets} con carga
+                    · {item.bodyweightSets} peso corporal
                   </Text>
                 </View>
                 <Text style={styles.analyticsWeekCount}>

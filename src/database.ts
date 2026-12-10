@@ -125,6 +125,8 @@ export type WeeklyMuscleVolume = {
   muscleGroup: string;
   volume: number;
   completedSets: number;
+  weightedSets: number;
+  bodyweightSets: number;
 };
 
 export type WeeklySessionCount = {
@@ -1626,7 +1628,9 @@ export async function listWeeklyMuscleVolume(
   return db.getAllAsync<WeeklyMuscleVolume>(
     `SELECT date(s.date, '-' || ((CAST(strftime('%w', s.date) AS INTEGER) + 6) % 7) || ' days') AS weekStart,
             COALESCE(NULLIF(el.muscle_group, ''), 'Sin clasificar') AS muscleGroup,
-            SUM(COALESCE(ws.weight, 0) * ws.reps) AS volume, COUNT(*) AS completedSets
+            SUM(COALESCE(ws.weight, 0) * ws.reps) AS volume, COUNT(*) AS completedSets,
+            SUM(CASE WHEN ws.weight IS NOT NULL THEN 1 ELSE 0 END) AS weightedSets,
+            SUM(CASE WHEN ws.weight IS NULL THEN 1 ELSE 0 END) AS bodyweightSets
      FROM sessions s
      JOIN session_exercises se ON se.session_id = s.id
      JOIN workout_sets ws ON ws.session_exercise_id = se.id
