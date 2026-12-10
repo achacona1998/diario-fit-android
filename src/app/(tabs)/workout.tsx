@@ -320,6 +320,18 @@ export default function WorkoutScreen() {
                       {exercise.muscleGroup || "Sin clasificar"} ·{" "}
                       {exercise.equipment || "Equipo no especificado"}
                     </Text>
+                    {bodyweight || timed ? (
+                      <View style={styles.modeBadge}>
+                        <Text style={styles.modeBadgeText}>
+                          {[
+                            timed ? "POR TIEMPO" : null,
+                            bodyweight ? "PESO CORPORAL" : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </Text>
+                      </View>
+                    ) : null}
                     {exercise.instructions ? (
                       <Text style={styles.libraryDescription}>
                         {exercise.instructions}

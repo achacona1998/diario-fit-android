@@ -7,6 +7,7 @@ import {
   formatDate,
   localDateString,
   displayNumber,
+  isBodyweightExercise,
   isTimedExercise,
   ProgressRange,
   ProgressMetric,
@@ -48,6 +49,13 @@ export default function ProgressScreen() {
     presentationMode,
   } = useWorkout();
   const { styles } = useThemeStyles();
+  const selectProgressExercise = (name: string) => {
+    setSelectedProgressExercise(name);
+    // Los ejercicios de peso corporal no tienen carga: por defecto mostramos reps.
+    if (progressMetric === "weight" && isBodyweightExercise({ name })) {
+      setProgressMetric("reps");
+    }
+  };
   function renderHeader(title: string, subtitle: string) {
     return <ScreenHeader title={title} subtitle={subtitle} />;
   }
@@ -80,6 +88,18 @@ export default function ProgressScreen() {
         : null;
     const thisWeekMuscleVolume = weeklyMuscleVolume.filter(
       (item) => item.weekStart === currentWeekStart,
+    );
+    const weeklyExternalVolume = thisWeekMuscleVolume.reduce(
+      (total, item) => total + item.volume,
+      0,
+    );
+    const weeklyWeightedSets = thisWeekMuscleVolume.reduce(
+      (total, item) => total + item.weightedSets,
+      0,
+    );
+    const weeklyBodyweightSets = thisWeekMuscleVolume.reduce(
+      (total, item) => total + item.bodyweightSets,
+      0,
     );
     const timedExercise = isTimedExercise({ name: selectedProgressExercise });
     const metricOptions: {
@@ -195,7 +215,7 @@ export default function ProgressScreen() {
                       key={name}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      onPress={() => setSelectedProgressExercise(name)}
+                      onPress={() => selectProgressExercise(name)}
                       style={[
                         styles.progressChip,
                         selected && styles.progressChipSelected,
@@ -469,6 +489,31 @@ export default function ProgressScreen() {
               suavizada.
             </Text>
           )}
+        </Card>
+        <Card>
+          <Text style={styles.sectionTitle}>
+            Balance de volumen · esta semana
+          </Text>
+          <Text style={styles.metaText}>
+            Separa la carga externa (peso × repeticiones) del trabajo a peso
+            corporal, que no suma volumen de carga.
+          </Text>
+          <View style={styles.analyticsWeekRow}>
+            <Text style={styles.exerciseName}>Carga externa</Text>
+            <Text style={styles.analyticsWeekCount}>
+              {displayNumber(weeklyExternalVolume, 0)} {weightUnit}·reps
+            </Text>
+          </View>
+          <View style={styles.analyticsWeekRow}>
+            <Text style={styles.exerciseName}>Series con carga</Text>
+            <Text style={styles.analyticsWeekCount}>{weeklyWeightedSets}</Text>
+          </View>
+          <View style={styles.analyticsWeekRow}>
+            <Text style={styles.exerciseName}>Series a peso corporal</Text>
+            <Text style={styles.analyticsWeekCount}>
+              {weeklyBodyweightSets}
+            </Text>
+          </View>
         </Card>
         <Card>
           <Text style={styles.sectionTitle}>

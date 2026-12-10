@@ -375,6 +375,20 @@ export function createStyles(COLORS: typeof LIGHT_COLORS) {
       fontWeight: "900",
       marginTop: 4,
     },
+    modeBadge: {
+      alignSelf: "flex-start",
+      backgroundColor: COLORS.softGreen,
+      borderRadius: 999,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      marginTop: 6,
+    },
+    modeBadgeText: {
+      color: COLORS.green,
+      fontSize: 8,
+      letterSpacing: 0.6,
+      fontWeight: "900",
+    },
     groupRemoveButton: {
       width: 25,
       height: 30,

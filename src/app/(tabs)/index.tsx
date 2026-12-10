@@ -140,9 +140,11 @@ export default function HomeScreen() {
             </Text>
           </Card>
           <Card style={styles.statCard}>
-            <Text style={styles.statLabel}>VOLUMEN SEMANAL</Text>
+            <Text style={styles.statLabel}>VOLUMEN DE CARGA EXTERNA</Text>
             <Text style={styles.statValue}>{displayNumber(volume, 0)}</Text>
-            <Text style={styles.statFoot}>{weightUnit} × reps</Text>
+            <Text style={styles.statFoot}>
+              {weightUnit} × reps · sin peso corporal
+            </Text>
           </Card>
         </View>
         <Card>
