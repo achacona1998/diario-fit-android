@@ -492,9 +492,15 @@ function useWorkoutController() {
     supplementsInput,
   ]);
 
+  // Carga inicial única: se conserva la última versión de refresh en un ref para
+  // no exigirla como dependencia y evitar reejecutar el efecto en cada render.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+
   useEffect(() => {
     const startupTimer = setTimeout(() => {
-      void refresh()
+      void refreshRef
+        .current()
         .catch((caught: unknown) =>
           setError(
             caught instanceof Error
