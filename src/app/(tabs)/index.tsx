@@ -47,10 +47,16 @@ export default function HomeScreen() {
     presentationMode,
   } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
-  function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
-  return <ScreenContainer>{showOnboarding ? renderOnboarding() : renderHome()}</ScreenContainer>;
+  function renderHeader(title: string, subtitle: string) {
+    return <ScreenHeader title={title} subtitle={subtitle} />;
+  }
+  return (
+    <ScreenContainer>
+      {showOnboarding ? renderOnboarding() : renderHome()}
+    </ScreenContainer>
+  );
 
-function renderHome() {
+  function renderHome() {
     const currentWeek = weekSessions.length;
     const volume = weekSessions.reduce(
       (total, session) =>
@@ -95,7 +101,7 @@ function renderHome() {
     return (
       <>
         {renderHeader(
-          `Hola, ${profileName || "Ariel"}.`,
+          `Hola${profileName ? `, ${profileName}` : ""}.`,
           "Este es tu resumen. ¿Listo para entrenar?",
         )}
         {active ? (
@@ -362,7 +368,7 @@ function renderHome() {
     );
   }
 
-function renderOnboarding() {
+  function renderOnboarding() {
     return (
       <GestureHandlerRootView style={styles.app}>
         <StatusBar style={currentColors.statusBar} />

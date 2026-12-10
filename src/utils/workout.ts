@@ -368,17 +368,33 @@ export function findPreviousExercise(
   return null;
 }
 
+// Equipamiento que admite carga externa: descarta el peso corporal "mixto".
+const EXTERNAL_LOAD =
+  /(barra|mancuerna|máquina|maquina|polea|rack|disco|kettlebell|banda|elástic|elastic|lastre|chaleco|mochila|pesa)/;
+// Máquinas o variantes con resistencia/asistencia: no cuentan como peso corporal puro.
+const MACHINE_OR_ASSISTED =
+  /(máquina|maquina|polea|rack|multipower|smith|lastre|chaleco|mochila|asistida|asistido|gravitron|con peso)/;
+const BODYWEIGHT_EQUIPMENT = /\b(peso corporal|peso propio|bodyweight)\b/;
+// Ejercicios intrínsecamente de peso corporal aunque su equipo sea una barra fija.
+const BODYWEIGHT_NAME =
+  /(dominadas?|pull[\s-]?ups?|chin[\s-]?ups?|fondos?|\bdips?\b|flexi[oó]n(?:es)?|push[\s-]?ups?|lagartijas?|planchas?|\bplanks?\b|abdominales?|crunch|sit[\s-]?ups?|remo invertido|australianas?|muscle[\s-]?up|hollow hold|mountain climbers?|burpees?|jumping jacks?)/;
+
 export function isBodyweightExercise(exercise: {
   name: string;
   equipment?: string | null;
 }): boolean {
-  const text = `${exercise.equipment || ""} ${exercise.name}`.toLocaleLowerCase(
-    "es",
-  );
-  if (!/\b(peso corporal|peso propio|bodyweight)\b/.test(text)) return false;
-  // "Máquina o peso corporal" y similares admiten carga externa: no son solo peso corporal.
-  return !/(barra|mancuerna|máquina|maquina|polea|rack|disco|kettlebell|banda|elástic|elastic)/.test(
-    text,
+  const nameText = exercise.name.toLocaleLowerCase("es");
+  const equipmentText = (exercise.equipment || "").toLocaleLowerCase("es");
+  const fullText = `${equipmentText} ${nameText}`;
+  // Nombres intrínsecos (dominadas, flexiones, planchas…): peso corporal salvo que
+  // se indique resistencia añadida o asistencia (máquina, lastre, banda…).
+  if (BODYWEIGHT_NAME.test(nameText) && !MACHINE_OR_ASSISTED.test(fullText)) {
+    return true;
+  }
+  // Equipo declarado como peso corporal (ej. Plancha) sin carga externa asociada.
+  return (
+    BODYWEIGHT_EQUIPMENT.test(equipmentText) &&
+    !EXTERNAL_LOAD.test(equipmentText)
   );
 }
 

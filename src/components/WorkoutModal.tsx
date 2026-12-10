@@ -2,18 +2,102 @@ import { Card, Field, Button } from "./ui";
 import { useThemeStyles } from "../hooks/useTheme";
 import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { NestableScrollContainer } from "react-native-draggable-flatlist";
-import { WEEKDAYS, MEASURE_FIELDS } from "../utils/workout";
+import {
+  WEEKDAYS,
+  MEASURE_FIELDS,
+  isBodyweightExercise,
+} from "../utils/workout";
 import { EmptyState, RoutineExerciseList } from "./WorkoutParts";
 import { useWorkout } from "../hooks/useWorkout";
 
 export default function WorkoutModal() {
-  const { routines, exerciseLibrary, modal, setModal, routineSaving, editingRoutineId, editingExerciseId, libraryExerciseId, libraryRoutineId, libraryUseForSession, librarySearch, setLibrarySearch, libraryMuscleFilter, setLibraryMuscleFilter, libraryFormOpen, setLibraryFormOpen, libraryEditingId, libraryName, setLibraryName, libraryMuscleGroup, setLibraryMuscleGroup, libraryEquipment, setLibraryEquipment, libraryInstructions, setLibraryInstructions, groupRoutineId, groupSelectedIds, setGroupSelectedIds, groupType, setGroupType, editMeasurement, selectedDays, setSelectedDays, routineName, setRoutineName, routineNotes, setRoutineNotes, exerciseName, targetSets, setTargetSets, minReps, setMinReps, maxReps, setMaxReps, targetRir, setTargetRir, targetWeight, setTargetWeight, restSeconds, setRestSeconds, measureValues, setMeasureValues, performanceWeight, setPerformanceWeight, performanceReps, setPerformanceReps, performanceExercise, setPerformanceExercise, weightUnit, changeExerciseName, openExerciseLibrary, closeExerciseLibrary, openLibraryForm, selectLibraryEntry, persistLibraryEntry, persistRoutine, persistExercise, persistExerciseGrouping, persistMeasurement, persistPerformance, addFreeExercise } = useWorkout();
+  const {
+    routines,
+    exerciseLibrary,
+    modal,
+    setModal,
+    routineSaving,
+    editingRoutineId,
+    editingExerciseId,
+    libraryExerciseId,
+    libraryRoutineId,
+    libraryUseForSession,
+    librarySearch,
+    setLibrarySearch,
+    libraryMuscleFilter,
+    setLibraryMuscleFilter,
+    libraryFormOpen,
+    setLibraryFormOpen,
+    libraryEditingId,
+    libraryName,
+    setLibraryName,
+    libraryMuscleGroup,
+    setLibraryMuscleGroup,
+    libraryEquipment,
+    setLibraryEquipment,
+    libraryInstructions,
+    setLibraryInstructions,
+    groupRoutineId,
+    groupSelectedIds,
+    setGroupSelectedIds,
+    groupType,
+    setGroupType,
+    editMeasurement,
+    selectedDays,
+    setSelectedDays,
+    routineName,
+    setRoutineName,
+    routineNotes,
+    setRoutineNotes,
+    exerciseName,
+    targetSets,
+    setTargetSets,
+    minReps,
+    setMinReps,
+    maxReps,
+    setMaxReps,
+    targetRir,
+    setTargetRir,
+    targetWeight,
+    setTargetWeight,
+    restSeconds,
+    setRestSeconds,
+    measureValues,
+    setMeasureValues,
+    performanceWeight,
+    setPerformanceWeight,
+    performanceReps,
+    setPerformanceReps,
+    performanceExercise,
+    setPerformanceExercise,
+    weightUnit,
+    changeExerciseName,
+    openExerciseLibrary,
+    closeExerciseLibrary,
+    openLibraryForm,
+    selectLibraryEntry,
+    persistLibraryEntry,
+    persistRoutine,
+    persistExercise,
+    persistExerciseGrouping,
+    persistMeasurement,
+    persistPerformance,
+    addFreeExercise,
+  } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
   return renderModal();
 
-function renderModal() {
+  function renderModal() {
     const isVisible = modal !== null;
     const editingRoutine = editingRoutineId
       ? routines.find((routine) => routine.id === editingRoutineId)
@@ -86,6 +170,13 @@ function renderModal() {
             : "Añadir ejercicio";
       onSave = () =>
         void (modal === "freeExercise" ? addFreeExercise() : persistExercise());
+      const selectedLibraryEntry = libraryExerciseId
+        ? exerciseLibrary.find((entry) => entry.id === libraryExerciseId)
+        : undefined;
+      const isBodyweight = isBodyweightExercise({
+        name: exerciseName,
+        equipment: selectedLibraryEntry?.equipment ?? null,
+      });
       content = (
         <>
           <Field
@@ -145,12 +236,14 @@ function renderModal() {
             />
           </View>
           <View style={styles.formRow}>
-            <Field
-              label="Peso sugerido (opc.)"
-              value={targetWeight}
-              onChangeText={setTargetWeight}
-              keyboardType="decimal-pad"
-            />
+            {isBodyweight ? null : (
+              <Field
+                label="Peso sugerido (opc.)"
+                value={targetWeight}
+                onChangeText={setTargetWeight}
+                keyboardType="decimal-pad"
+              />
+            )}
             <Field
               label="Descanso"
               value={restSeconds}
@@ -474,8 +567,7 @@ function renderModal() {
             tint={currentColors.statusBar === "dark" ? "light" : "dark"}
             style={StyleSheet.absoluteFill}
           />
-          <View
-            style={styles.modalSheet}>
+          <View style={styles.modalSheet}>
             <View style={styles.modalTop}>
               <Pressable
                 style={styles.modalCloseContainer}
