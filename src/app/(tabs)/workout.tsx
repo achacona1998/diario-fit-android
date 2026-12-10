@@ -43,6 +43,7 @@ export default function WorkoutScreen() {
   const {
     routines,
     sessions,
+    exerciseLibrary,
     active,
     setModal,
     setLibraryExerciseId,
@@ -279,7 +280,16 @@ export default function WorkoutScreen() {
               : null;
           const previous = findPreviousExercise(exercise, sessions);
           const previousExercise = previous?.exercise;
-          const bodyweight = isBodyweightExercise(exercise);
+          const libraryEntry = exercise.libraryExerciseId
+            ? exerciseLibrary.find(
+                (entry) => entry.id === exercise.libraryExerciseId,
+              )
+            : undefined;
+          const bodyweight = isBodyweightExercise({
+            name: exercise.name,
+            equipment: exercise.equipment,
+            isBodyweight: libraryEntry?.isBodyweight,
+          });
           const timed = isTimedExercise(exercise);
           const previousSets =
             previousExercise?.sets.filter(

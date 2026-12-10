@@ -47,6 +47,8 @@ export default function WorkoutModal() {
     setLibraryEquipment,
     libraryInstructions,
     setLibraryInstructions,
+    libraryIsBodyweight,
+    setLibraryIsBodyweight,
     groupRoutineId,
     groupSelectedIds,
     setGroupSelectedIds,
@@ -176,6 +178,7 @@ export default function WorkoutModal() {
       const isBodyweight = isBodyweightExercise({
         name: exerciseName,
         equipment: selectedLibraryEntry?.equipment ?? null,
+        isBodyweight: selectedLibraryEntry?.isBodyweight,
       });
       content = (
         <>
@@ -483,6 +486,43 @@ export default function WorkoutModal() {
                 multiline
                 placeholder="Puntos técnicos que quieras recordar"
               />
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Tipo de carga</Text>
+                <View style={styles.dayChips}>
+                  {(
+                    [
+                      { value: null, label: "Automático" },
+                      { value: true, label: "Peso corporal" },
+                      { value: false, label: "Con carga" },
+                    ] as const
+                  ).map((option) => {
+                    const selected = libraryIsBodyweight === option.value;
+                    return (
+                      <Pressable
+                        key={option.label}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => setLibraryIsBodyweight(option.value)}
+                        style={[
+                          styles.dayChip,
+                          selected && styles.dayChipSelected,
+                        ]}>
+                        <Text
+                          style={[
+                            styles.dayChipText,
+                            selected && styles.dayChipTextSelected,
+                          ]}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={styles.helperText}>
+                  Automático detecta el peso corporal por nombre y equipo.
+                  Fíjalo manualmente para que nunca pida peso al registrar.
+                </Text>
+              </View>
               <Button
                 title={libraryEditingId ? "Guardar cambios" : "Crear ejercicio"}
                 onPress={() => void persistLibraryEntry()}

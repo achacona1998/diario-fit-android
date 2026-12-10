@@ -213,6 +213,11 @@ function useWorkoutController() {
 
   const [libraryInstructions, setLibraryInstructions] = useState("");
 
+  // Tri-estado: null = automático (heurística), true/false = valor explícito.
+  const [libraryIsBodyweight, setLibraryIsBodyweight] = useState<
+    boolean | null
+  >(null);
+
   const [groupRoutineId, setGroupRoutineId] = useState<string | null>(null);
 
   const [groupSelectedIds, setGroupSelectedIds] = useState<string[]>([]);
@@ -852,6 +857,7 @@ function useWorkoutController() {
     setLibraryMuscleGroup(entry?.muscleGroup || "");
     setLibraryEquipment(entry?.equipment || "");
     setLibraryInstructions(entry?.instructions || "");
+    setLibraryIsBodyweight(entry?.isBodyweight ?? null);
 
     setLibraryFormOpen(true);
   }
@@ -888,6 +894,7 @@ function useWorkoutController() {
         ? (exerciseLibrary.find((item) => item.id === libraryEditingId)
             ?.isCustom ?? true)
         : true,
+      isBodyweight: libraryIsBodyweight,
     };
     await run(async () => {
       await saveExerciseLibraryEntry(entry);
@@ -1368,7 +1375,16 @@ function useWorkoutController() {
     const owner = active?.exercises.find((exercise) =>
       exercise.sets.some((candidate) => candidate.id === set.id),
     );
-    const bodyweight = owner ? isBodyweightExercise(owner) : false;
+    const ownerLibrary = owner?.libraryExerciseId
+      ? exerciseLibrary.find((entry) => entry.id === owner.libraryExerciseId)
+      : undefined;
+    const bodyweight = owner
+      ? isBodyweightExercise({
+          name: owner.name,
+          equipment: owner.equipment,
+          isBodyweight: ownerLibrary?.isBodyweight,
+        })
+      : false;
     if (
       set.reps === null ||
       set.reps < 1 ||
@@ -2022,6 +2038,8 @@ function useWorkoutController() {
     setLibraryEquipment,
     libraryInstructions,
     setLibraryInstructions,
+    libraryIsBodyweight,
+    setLibraryIsBodyweight,
     groupRoutineId,
     setGroupRoutineId,
     groupSelectedIds,

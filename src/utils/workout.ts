@@ -382,7 +382,10 @@ const BODYWEIGHT_NAME =
 export function isBodyweightExercise(exercise: {
   name: string;
   equipment?: string | null;
+  // Valor explícito de la biblioteca: tiene prioridad sobre la heurística.
+  isBodyweight?: boolean | null;
 }): boolean {
+  if (typeof exercise.isBodyweight === "boolean") return exercise.isBodyweight;
   const nameText = exercise.name.toLocaleLowerCase("es");
   const equipmentText = (exercise.equipment || "").toLocaleLowerCase("es");
   const fullText = `${equipmentText} ${nameText}`;

@@ -24,6 +24,8 @@ export type ExerciseLibraryEntry = {
   equipment: string;
   instructions: string;
   isCustom: boolean;
+  // null/undefined = automático (heurística por nombre/equipo); true/false = valor explícito.
+  isBodyweight?: boolean | null;
 };
 
 export type Routine = {
@@ -157,8 +159,8 @@ type RoutineRow = {
 };
 
 const DATABASE_NAME = "diario-fit.db";
-const CURRENT_SCHEMA = 5;
-const BACKUP_VERSION = 5;
+const CURRENT_SCHEMA = 6;
+const BACKUP_VERSION = 6;
 const BACKUP_TABLES = {
   app_settings: ["key", "value"],
   exercise_library: [
@@ -168,6 +170,7 @@ const BACKUP_TABLES = {
     "equipment",
     "instructions",
     "is_custom",
+    "is_bodyweight",
   ],
   routines: ["id", "name", "notes"],
   routine_schedule: ["weekday", "routine_id"],
@@ -368,6 +371,7 @@ const DEFAULT_EXERCISE_LIBRARY: ExerciseLibraryEntry[] = [
     instructions:
       "Inicia el movimiento desde los hombros y evita balancear el cuerpo.",
     isCustom: false,
+    isBodyweight: true,
   },
   {
     id: "builtin-lat-pulldown",
@@ -438,6 +442,7 @@ const DEFAULT_EXERCISE_LIBRARY: ExerciseLibraryEntry[] = [
     instructions:
       "Mantén el cuerpo alineado y respira con normalidad durante la serie.",
     isCustom: false,
+    isBodyweight: true,
   },
 ];
 
@@ -681,6 +686,15 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
                 );
               }
             }
+            if ((version?.user_version || 0) < 6) {
+              await db.execAsync(`
+              ALTER TABLE exercise_library ADD COLUMN is_bodyweight INTEGER CHECK (is_bodyweight IS NULL OR is_bodyweight IN (0, 1));
+            `);
+              // Marca explícitamente los ejercicios de peso corporal de fábrica.
+              await db.runAsync(
+                "UPDATE exercise_library SET is_bodyweight = 1 WHERE id IN ('builtin-pullup', 'builtin-plank')",
+              );
+            }
             await db.runAsync(
               "INSERT OR IGNORE INTO app_settings (key, value) VALUES ('system', 'metric');",
             );
@@ -780,6 +794,7 @@ export async function listExerciseLibrary(): Promise<ExerciseLibraryEntry[]> {
     instructions: string;
 
     is_custom: number;
+    is_bodyweight: number | null;
   }>(
     "SELECT * FROM exercise_library ORDER BY muscle_group COLLATE NOCASE, name COLLATE NOCASE",
   );
@@ -791,6 +806,7 @@ export async function listExerciseLibrary(): Promise<ExerciseLibraryEntry[]> {
     instructions: row.instructions,
 
     isCustom: row.is_custom === 1,
+    isBodyweight: row.is_bodyweight === null ? null : row.is_bodyweight === 1,
   }));
 }
 
@@ -803,23 +819,30 @@ export async function saveExerciseLibraryEntry(
   if (!name || !muscleGroup)
     throw new Error("Indica el nombre del ejercicio y su grupo muscular.");
   const id = entry.id || createId();
+  const isBodyweight =
+    typeof entry.isBodyweight === "boolean"
+      ? entry.isBodyweight
+        ? 1
+        : 0
+      : null;
   await db.withTransactionAsync(async () => {
     const previous = await db.getFirstAsync<{ name: string }>(
       "SELECT name FROM exercise_library WHERE id = ?",
       id,
     );
     await db.runAsync(
-      `INSERT INTO exercise_library (id, name, muscle_group, equipment, instructions, is_custom)
-         VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO exercise_library (id, name, muscle_group, equipment, instructions, is_custom, is_bodyweight)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name, muscle_group = excluded.muscle_group, equipment = excluded.equipment,
-           instructions = excluded.instructions`,
+           instructions = excluded.instructions, is_bodyweight = excluded.is_bodyweight`,
       id,
       name,
       muscleGroup,
       entry.equipment.trim(),
       entry.instructions.trim(),
       entry.isCustom ? 1 : 0,
+      isBodyweight,
     );
     if (previous && previous.name !== name) {
       await db.runAsync(
@@ -1844,15 +1867,18 @@ export async function importDatabaseBackup(content: string): Promise<void> {
     }
     const columns = BACKUP_TABLES[table] as readonly string[];
     const inputColumns =
-      table === "sessions" && backup.version < 3
-        ? columns.slice(0, -5)
-        : (table === "routine_exercises" || table === "session_exercises") &&
-            backup.version === 1
-          ? columns.slice(0, -3)
+      table === "exercise_library" && backup.version < 6
+        ? columns.slice(0, -1)
+        : table === "sessions" && backup.version < 3
+          ? columns.slice(0, -5)
           : (table === "routine_exercises" || table === "session_exercises") &&
-              backup.version < 4
-            ? columns.slice(0, -1)
-            : columns;
+              backup.version === 1
+            ? columns.slice(0, -3)
+            : (table === "routine_exercises" ||
+                  table === "session_exercises") &&
+                backup.version < 4
+              ? columns.slice(0, -1)
+              : columns;
     prepared[table] = rows.map((row, index) => {
       if (!row || typeof row !== "object" || Array.isArray(row))
         throw new Error(`Fila inválida en ${table} (${index + 1}).`);
@@ -1895,6 +1921,7 @@ export async function importDatabaseBackup(content: string): Promise<void> {
         instructions: exercise.instructions,
 
         is_custom: 0,
+        is_bodyweight: exercise.isBodyweight ? 1 : null,
       });
     }
     const libraryByName = new Map(
@@ -1918,6 +1945,7 @@ export async function importDatabaseBackup(content: string): Promise<void> {
             instructions: "",
 
             is_custom: 1,
+            is_bodyweight: null,
           });
           libraryByName.set(key, id);
         }
