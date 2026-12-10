@@ -129,6 +129,24 @@ export type PersonalRecord = {
   bestReps: number | null;
 };
 
+export type AuditLogEntry = {
+  id: string;
+  sessionId: string;
+  sessionName: string;
+  sessionDate: string;
+  exerciseName: string;
+  setNumber: number;
+  changedAt: string;
+  previousWeight: number | null;
+  previousReps: number | null;
+  newWeight: number | null;
+  newReps: number | null;
+  previousRir: number | null;
+  newRir: number | null;
+  previousSetType: SetType | null;
+  newSetType: SetType | null;
+};
+
 export type WeeklyMuscleVolume = {
   weekStart: string;
   muscleGroup: string;
@@ -166,8 +184,8 @@ type RoutineRow = {
 };
 
 const DATABASE_NAME = "diario-fit.db";
-const CURRENT_SCHEMA = 7;
-const BACKUP_VERSION = 7;
+const CURRENT_SCHEMA = 8;
+const BACKUP_VERSION = 8;
 const BACKUP_TABLES = {
   app_settings: ["key", "value"],
   exercise_library: [
@@ -285,6 +303,10 @@ const BACKUP_TABLES = {
     "previous_reps",
     "new_weight",
     "new_reps",
+    "previous_rir",
+    "new_rir",
+    "previous_set_type",
+    "new_set_type",
   ],
 } as const;
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -612,7 +634,11 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
               previous_weight REAL,
               previous_reps INTEGER,
               new_weight REAL,
-              new_reps INTEGER
+              new_reps INTEGER,
+              previous_rir INTEGER,
+              new_rir INTEGER,
+              previous_set_type TEXT,
+              new_set_type TEXT
             );
             CREATE INDEX IF NOT EXISTS audit_logs_by_session
               ON audit_logs(session_id, sequence);
@@ -707,6 +733,14 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
             if ((version?.user_version || 0) < 7) {
               await db.execAsync(`
               ALTER TABLE workout_sets ADD COLUMN set_type TEXT CHECK (set_type IS NULL OR set_type IN ('normal', 'warmup', 'dropset'));
+            `);
+            }
+            if ((version?.user_version || 0) < 8) {
+              await db.execAsync(`
+              ALTER TABLE audit_logs ADD COLUMN previous_rir INTEGER;
+              ALTER TABLE audit_logs ADD COLUMN new_rir INTEGER;
+              ALTER TABLE audit_logs ADD COLUMN previous_set_type TEXT;
+              ALTER TABLE audit_logs ADD COLUMN new_set_type TEXT;
             `);
             }
             await db.runAsync(
@@ -1208,6 +1242,8 @@ export async function updateWorkoutSet(set: WorkoutSet): Promise<void> {
     const previous = await db.getFirstAsync<{
       weight: number | null;
       reps: number | null;
+      rir: number | null;
+      set_type: string | null;
       set_number: number;
       session_id: string;
       session_name: string;
@@ -1216,7 +1252,7 @@ export async function updateWorkoutSet(set: WorkoutSet): Promise<void> {
       session_exercise_id: string;
       exercise_name: string;
     }>(
-      `SELECT ws.weight, ws.reps, ws.set_number,
+      `SELECT ws.weight, ws.reps, ws.rir, ws.set_type, ws.set_number,
               s.id AS session_id, s.name AS session_name, s.date AS session_date,
               s.status AS session_status, se.id AS session_exercise_id,
               se.name AS exercise_name
@@ -1238,15 +1274,23 @@ export async function updateWorkoutSet(set: WorkoutSet): Promise<void> {
       set.id,
     );
 
+    const previousType =
+      previous.set_type === "warmup" || previous.set_type === "dropset"
+        ? previous.set_type
+        : "normal";
     const changedPerformance =
-      previous.weight !== set.weight || previous.reps !== set.reps;
+      previous.weight !== set.weight ||
+      previous.reps !== set.reps ||
+      previous.rir !== set.rir ||
+      previousType !== set.type;
     if (previous.session_status === "completed" && changedPerformance) {
       await db.runAsync(
         `INSERT INTO audit_logs
           (id, session_id, session_name, session_date, session_exercise_id,
            exercise_name, workout_set_id, set_number, changed_at,
-           previous_weight, previous_reps, new_weight, new_reps)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           previous_weight, previous_reps, new_weight, new_reps,
+           previous_rir, new_rir, previous_set_type, new_set_type)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         createId(),
         previous.session_id,
         previous.session_name,
@@ -1260,6 +1304,10 @@ export async function updateWorkoutSet(set: WorkoutSet): Promise<void> {
         previous.reps,
         set.weight,
         set.reps,
+        previous.rir,
+        set.rir,
+        previousType === "normal" ? null : previousType,
+        set.type === "normal" ? null : set.type,
       );
     }
   });
@@ -1672,6 +1720,67 @@ export async function listPersonalRecords(): Promise<PersonalRecord[]> {
   );
 }
 
+type AuditLogRow = {
+  id: string;
+  session_id: string;
+  session_name: string;
+  session_date: string;
+  exercise_name: string;
+  set_number: number;
+  changed_at: string;
+  previous_weight: number | null;
+  previous_reps: number | null;
+  new_weight: number | null;
+  new_reps: number | null;
+  previous_rir: number | null;
+  new_rir: number | null;
+  previous_set_type: string | null;
+  new_set_type: string | null;
+};
+
+function normalizeSetType(value: string | null): SetType | null {
+  return value === "normal" || value === "warmup" || value === "dropset"
+    ? value
+    : null;
+}
+
+export async function listAuditLogs(
+  sessionId: string | null = null,
+  limit = 200,
+): Promise<AuditLogEntry[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<AuditLogRow>(
+    `SELECT id, session_id, session_name, session_date, exercise_name,
+            set_number, changed_at, previous_weight, previous_reps,
+            new_weight, new_reps, previous_rir, new_rir,
+            previous_set_type, new_set_type
+     FROM audit_logs
+     WHERE (? IS NULL OR session_id = ?)
+     ORDER BY sequence DESC
+     LIMIT ?`,
+    sessionId,
+    sessionId,
+    limit,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    sessionId: row.session_id,
+    sessionName: row.session_name,
+    sessionDate: row.session_date,
+    exerciseName: row.exercise_name,
+    setNumber: row.set_number,
+    changedAt: row.changed_at,
+    previousWeight: row.previous_weight,
+    previousReps: row.previous_reps,
+    newWeight: row.new_weight,
+    newReps: row.new_reps,
+    previousRir: row.previous_rir,
+    newRir: row.new_rir,
+    previousSetType: normalizeSetType(row.previous_set_type),
+    newSetType: normalizeSetType(row.new_set_type),
+  }));
+}
+
 export async function listWeeklyMuscleVolume(
   startDate: string,
 ): Promise<WeeklyMuscleVolume[]> {
@@ -1896,21 +2005,23 @@ export async function importDatabaseBackup(content: string): Promise<void> {
     }
     const columns = BACKUP_TABLES[table] as readonly string[];
     const inputColumns =
-      table === "workout_sets" && backup.version < 7
-        ? columns.slice(0, -1)
-        : table === "exercise_library" && backup.version < 6
+      table === "audit_logs" && backup.version < 8
+        ? columns.slice(0, -4)
+        : table === "workout_sets" && backup.version < 7
           ? columns.slice(0, -1)
-          : table === "sessions" && backup.version < 3
-            ? columns.slice(0, -5)
-            : (table === "routine_exercises" ||
-                  table === "session_exercises") &&
-                backup.version === 1
-              ? columns.slice(0, -3)
+          : table === "exercise_library" && backup.version < 6
+            ? columns.slice(0, -1)
+            : table === "sessions" && backup.version < 3
+              ? columns.slice(0, -5)
               : (table === "routine_exercises" ||
                     table === "session_exercises") &&
-                  backup.version < 4
-                ? columns.slice(0, -1)
-                : columns;
+                  backup.version === 1
+                ? columns.slice(0, -3)
+                : (table === "routine_exercises" ||
+                      table === "session_exercises") &&
+                    backup.version < 4
+                  ? columns.slice(0, -1)
+                  : columns;
     prepared[table] = rows.map((row, index) => {
       if (!row || typeof row !== "object" || Array.isArray(row))
         throw new Error(`Fila inválida en ${table} (${index + 1}).`);
