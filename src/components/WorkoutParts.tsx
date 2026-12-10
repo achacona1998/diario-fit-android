@@ -27,6 +27,7 @@ export function SetLine({
   onDelete,
   onComplete,
   weightUnit,
+  bodyweight = false,
 }: {
   set: WorkoutSet;
   previousSet?: WorkoutSet;
@@ -35,6 +36,7 @@ export function SetLine({
   onDelete?: () => void;
   onComplete: (set: WorkoutSet) => void;
   weightUnit: string;
+  bodyweight?: boolean;
 }) {
   const { styles } = useThemeStyles();
   const [weight, setWeight] = useState(
@@ -47,12 +49,12 @@ export function SetLine({
   const updatedSet = useCallback(
     () => ({
       ...set,
-      weight: parseOptionalDecimal(weight),
+      weight: bodyweight ? null : parseOptionalDecimal(weight),
       reps: reps.trim() === "" ? null : Number(reps),
       rir: parseOptionalDecimal(rir),
       restSeconds: Math.max(0, Number(rest) || 0),
     }),
-    [set, weight, reps, rir, rest],
+    [set, weight, reps, rir, rest, bodyweight],
   );
   const reportSaveError = (caught: unknown) => {
     Alert.alert(
@@ -131,38 +133,40 @@ export function SetLine({
       </View>
       <View style={styles.setFields}>
         <View style={styles.setPrimaryFields}>
-          <View style={styles.setStepperField}>
-            <Text style={styles.setFieldLabel}>
-              {weightUnit.toLocaleUpperCase("es")}
-            </Text>
-            <View style={styles.setStepperControl}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Restar ${weightUnit === "kg" ? "1,25 kg" : "2,5 lb"} a la serie ${set.setNumber}`}
-                hitSlop={4}
-                onPress={() => adjustWeight(-1)}
-                style={styles.setAdjustmentButton}>
-                <Text style={styles.setAdjustmentText}>-</Text>
-              </Pressable>
-              <TextInput
-                accessibilityLabel={`Peso de la serie ${set.setNumber}`}
-                value={weight}
-                onChangeText={setWeight}
-                onBlur={save}
-                keyboardType="decimal-pad"
-                placeholder="0"
-                style={styles.setInput}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Sumar ${weightUnit === "kg" ? "1,25 kg" : "2,5 lb"} a la serie ${set.setNumber}`}
-                hitSlop={4}
-                onPress={() => adjustWeight(1)}
-                style={styles.setAdjustmentButton}>
-                <Text style={styles.setAdjustmentText}>+</Text>
-              </Pressable>
+          {bodyweight ? null : (
+  <View style={styles.setStepperField}>
+              <Text style={styles.setFieldLabel}>
+                {weightUnit.toLocaleUpperCase("es")}
+              </Text>
+              <View style={styles.setStepperControl}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Restar ${weightUnit === "kg" ? "1,25 kg" : "2,5 lb"} a la serie ${set.setNumber}`}
+                  hitSlop={4}
+                  onPress={() => adjustWeight(-1)}
+                  style={styles.setAdjustmentButton}>
+                  <Text style={styles.setAdjustmentText}>-</Text>
+                </Pressable>
+                <TextInput
+                  accessibilityLabel={`Peso de la serie ${set.setNumber}`}
+                  value={weight}
+                  onChangeText={setWeight}
+                  onBlur={save}
+                  keyboardType="decimal-pad"
+                  placeholder="0"
+                  style={styles.setInput}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Sumar ${weightUnit === "kg" ? "1,25 kg" : "2,5 lb"} a la serie ${set.setNumber}`}
+                  hitSlop={4}
+                  onPress={() => adjustWeight(1)}
+                  style={styles.setAdjustmentButton}>
+                  <Text style={styles.setAdjustmentText}>+</Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
+          )}
           <View style={styles.setStepperField}>
             <Text style={styles.setFieldLabel}>REPS</Text>
             <View style={styles.setStepperControl}>
@@ -252,14 +256,18 @@ export function SessionCard({
 }) {
   const { styles } = useThemeStyles();
   const best = session.exercises
-    .map(
-      (exercise) =>
-        `${exercise.name}${
-          bestSet(exercise.sets)
-            ? ` · ${displayNumber(bestSet(exercise.sets)?.weight)} × ${bestSet(exercise.sets)?.reps}`
-            : ""
-        }`,
-    )
+    .map((exercise) => {
+      const topSet = bestSet(exercise.sets);
+      if (topSet)
+        return `${exercise.name} · ${displayNumber(topSet.weight)} × ${topSet.reps}`;
+      const maxReps = exercise.sets.reduce<number | null>(
+        (max, set) => (set.reps === null ? max : Math.max(max ?? 0, set.reps)),
+        null,
+      );
+      return maxReps === null
+        ? exercise.name
+        : `${exercise.name} · ${maxReps} reps`;
+    })
     .join(" · ");
   const context = [
     session.energyRating === null ? null : `Energía ${session.energyRating}/5`,

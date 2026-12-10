@@ -1,6 +1,13 @@
 import { Card, Field, Button } from "../../components/ui";
 import { useThemeStyles } from "../../hooks/useTheme";
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSegments } from "expo-router";
 import { useRef } from "react";
 import type { ComponentRef } from "react";
@@ -15,6 +22,7 @@ import {
   displayNumber,
   formatDuration,
   exerciseGroupLabel,
+  isBodyweightExercise,
 } from "../../utils/workout";
 import { SetLine, EmptyState } from "../../components/WorkoutParts";
 import { useWorkout } from "../../hooks/useWorkout";
@@ -30,9 +38,52 @@ export default function WorkoutScreen() {
   const isFocused = useSegments().at(-1) === "workout";
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const exercisePositions = useRef<Record<string, number>>({});
-  const { routines, sessions, active, setModal, setLibraryExerciseId, setExerciseName, setTargetSets, setMinReps, setMaxReps, setTargetRir, setRestSeconds, conclusion, setConclusion, energyRating, setEnergyRating, sleepHoursInput, setSleepHoursInput, waterMlInput, setWaterMlInput, discomfortInput, setDiscomfortInput, supplementsInput, setSupplementsInput, sessionContextExpanded, setSessionContextExpanded, sessionContextError, weightUnit, todayRoutine, openRoutine, startWorkout, saveSet, removeSetWithUndo, copyPreviousSet, completeSet, completeWorkout, addSet, navigateTo, removeSessionExercise, saveSessionNotes, presentationMode } = useWorkout();
+  const {
+    routines,
+    sessions,
+    active,
+    setModal,
+    setLibraryExerciseId,
+    setExerciseName,
+    setTargetSets,
+    setMinReps,
+    setMaxReps,
+    setTargetRir,
+    setRestSeconds,
+    conclusion,
+    setConclusion,
+    energyRating,
+    setEnergyRating,
+    sleepHoursInput,
+    setSleepHoursInput,
+    waterMlInput,
+    setWaterMlInput,
+    discomfortInput,
+    setDiscomfortInput,
+    supplementsInput,
+    setSupplementsInput,
+    sessionContextExpanded,
+    setSessionContextExpanded,
+    sessionContextError,
+    weightUnit,
+    todayRoutine,
+    openRoutine,
+    startWorkout,
+    saveSet,
+    removeSetWithUndo,
+    copyPreviousSet,
+    completeSet,
+    completeWorkout,
+    addSet,
+    navigateTo,
+    removeSessionExercise,
+    saveSessionNotes,
+    presentationMode,
+  } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
-  function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
+  function renderHeader(title: string, subtitle: string) {
+    return <ScreenHeader title={title} subtitle={subtitle} />;
+  }
   return (
     <ScreenContainer scrollRef={scrollRef}>
       {renderWorkout()}
@@ -40,7 +91,7 @@ export default function WorkoutScreen() {
     </ScreenContainer>
   );
 
-function renderWorkout() {
+  function renderWorkout() {
     if (!active) {
       return (
         <>
@@ -226,9 +277,10 @@ function renderWorkout() {
               : null;
           const previous = findPreviousExercise(exercise, sessions);
           const previousExercise = previous?.exercise;
+          const bodyweight = isBodyweightExercise(exercise);
           const previousSets =
             previousExercise?.sets.filter(
-              (set) => set.weight !== null && set.reps !== null,
+              (set) => set.reps !== null && (bodyweight || set.weight !== null),
             ) || [];
           const previousDate = previous?.session.date;
           const suggestion = buildProgressionSuggestion({
@@ -246,143 +298,155 @@ function renderWorkout() {
                   event.nativeEvent.layout.y;
               }}>
               <Card style={styles.exerciseCard}>
-              <View style={styles.cardTopRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.exerciseFocusTitle}>{exercise.name}</Text>
-                  <Text style={styles.metaText}>
-                    {exercise.targetSets} series · {exercise.minReps}–
-                    {exercise.maxReps} reps · RIR {exercise.targetRir}
-                  </Text>
-                  <Text style={styles.metaText}>
-                    {exercise.muscleGroup || "Sin clasificar"} ·{" "}
-                    {exercise.equipment || "Equipo no especificado"}
-                  </Text>
-                  {exercise.instructions ? (
-                    <Text style={styles.libraryDescription}>
-                      {exercise.instructions}
+                <View style={styles.cardTopRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.exerciseFocusTitle}>
+                      {exercise.name}
                     </Text>
-                  ) : null}
-                  {exercise.groupType ? (
-                    <Text style={styles.groupBadgeText}>
-                      {exerciseGroupLabel(
-                        active.exercises,
-                        exercise,
-                      )?.toLocaleUpperCase("es")}{" "}
-                      ·{" "}
-                      {exercise.groupType === "superset"
-                        ? "alternar"
-                        : "rondas"}
+                    <Text style={styles.metaText}>
+                      {exercise.targetSets} series · {exercise.minReps}–
+                      {exercise.maxReps} reps · RIR {exercise.targetRir}
                     </Text>
-                  ) : null}
-                  {nextGroupExercise ? (
-                    <Button
-                      small
-                      variant="secondary"
-                      title={`Ir a ${nextGroupExercise.name}`}
+                    <Text style={styles.metaText}>
+                      {exercise.muscleGroup || "Sin clasificar"} ·{" "}
+                      {exercise.equipment || "Equipo no especificado"}
+                    </Text>
+                    {exercise.instructions ? (
+                      <Text style={styles.libraryDescription}>
+                        {exercise.instructions}
+                      </Text>
+                    ) : null}
+                    {exercise.groupType ? (
+                      <Text style={styles.groupBadgeText}>
+                        {exerciseGroupLabel(
+                          active.exercises,
+                          exercise,
+                        )?.toLocaleUpperCase("es")}{" "}
+                        ·{" "}
+                        {exercise.groupType === "superset"
+                          ? "alternar"
+                          : "rondas"}
+                      </Text>
+                    ) : null}
+                    {nextGroupExercise ? (
+                      <Button
+                        small
+                        variant="secondary"
+                        title={`Ir a ${nextGroupExercise.name}`}
+                        onPress={() =>
+                          scrollRef.current?.scrollTo({
+                            y:
+                              exercisePositions.current[nextGroupExercise.id] ||
+                              0,
+                            animated: true,
+                          })
+                        }
+                      />
+                    ) : null}
+                    <Text style={styles.suggestionText}>{suggestion}</Text>
+                  </View>
+                  {!presentationMode ? (
+                    <Pressable
                       onPress={() =>
-                        scrollRef.current?.scrollTo({
-                          y: exercisePositions.current[nextGroupExercise.id] || 0,
-                          animated: true,
-                        })
-                      }
-                    />
+                        Alert.alert(
+                          "Quitar ejercicio",
+                          "Las sesiones históricas no cambiarán.",
+                          [
+                            { text: "Cancelar", style: "cancel" },
+                            {
+                              text: "Quitar",
+                              style: "destructive",
+                              onPress: () =>
+                                void removeSessionExercise(exercise.id),
+                            },
+                          ],
+                        )
+                      }>
+                      <Text style={styles.removeSetText}>×</Text>
+                    </Pressable>
                   ) : null}
-                  <Text style={styles.suggestionText}>{suggestion}</Text>
                 </View>
-                {!presentationMode ? (
-                  <Pressable
-                    onPress={() =>
-                      Alert.alert(
-                        "Quitar ejercicio",
-                        "Las sesiones históricas no cambiarán.",
-                        [
-                          { text: "Cancelar", style: "cancel" },
-                          {
-                            text: "Quitar",
-                            style: "destructive",
-                            onPress: () =>
-                              void removeSessionExercise(exercise.id),
-                          },
-                        ],
-                      )
-                    }>
-                    <Text style={styles.removeSetText}>×</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-              <View style={styles.previousSession}>
-                <Text style={styles.previousSessionTitle}>
-                  {previousExercise
-                    ? `ÚLTIMA VEZ${previousDate ? ` · ${formatDate(previousDate)}` : ""}`
-                    : "PRIMER REGISTRO"}
-                </Text>
-                {previousSets.length ? (
-                  <Text style={styles.previousSessionValues}>
-                    {previousSets
-                      .map(
-                        (set, index) =>
-                          `${index + 1}: ${displayNumber(set.weight)} ${weightUnit} × ${set.reps} · RIR ${displayNumber(set.rir)}`,
-                      )
-                      .join("   ")}
+                <View style={styles.previousSession}>
+                  <Text style={styles.previousSessionTitle}>
+                    {previousExercise
+                      ? `ÚLTIMA VEZ${previousDate ? ` · ${formatDate(previousDate)}` : ""}`
+                      : "PRIMER REGISTRO"}
                   </Text>
-                ) : (
-                  <Text style={styles.metaText}>
-                    Las series de referencia aparecerán aquí.
-                  </Text>
-                )}
-              </View>
-              {exercise.sets.map((set, setIndex) => (
-                <SetLine
-                  key={set.id}
-                  set={set}
-                  previousSet={
-                    setIndex > 0 ? exercise.sets[setIndex - 1] : undefined
-                  }
-                  onCopy={
-                    setIndex > 0
-                      ? () =>
-                          void copyPreviousSet(set, exercise.sets[setIndex - 1])
-                      : undefined
-                  }
-                  weightUnit={weightUnit}
-                  onSave={saveSet}
-                  onComplete={(updated) => void completeSet(updated)}
-                  onDelete={
-                    presentationMode
-                      ? undefined
-                      : () => void removeSetWithUndo(set, exercise.id)
-                  }
+                  {previousSets.length ? (
+                    <Text style={styles.previousSessionValues}>
+                      {previousSets
+                        .map(
+                          (set, index) =>
+                            `${index + 1}: ${
+                              set.weight === null
+                                ? ""
+                                : `${displayNumber(set.weight)} ${weightUnit} × `
+                            }${set.reps} reps · RIR ${displayNumber(set.rir)}`,
+                        )
+                        .join("   ")}
+                    </Text>
+                  ) : (
+                    <Text style={styles.metaText}>
+                      Las series de referencia aparecerán aquí.
+                    </Text>
+                  )}
+                </View>
+                {exercise.sets.map((set, setIndex) => (
+                  <SetLine
+                    key={set.id}
+                    set={set}
+                    previousSet={
+                      setIndex > 0 ? exercise.sets[setIndex - 1] : undefined
+                    }
+                    onCopy={
+                      setIndex > 0
+                        ? () =>
+                            void copyPreviousSet(
+                              set,
+                              exercise.sets[setIndex - 1],
+                            )
+                        : undefined
+                    }
+                    weightUnit={weightUnit}
+                    bodyweight={bodyweight}
+                    onSave={saveSet}
+                    onComplete={(updated) => void completeSet(updated)}
+                    onDelete={
+                      presentationMode
+                        ? undefined
+                        : () => void removeSetWithUndo(set, exercise.id)
+                    }
+                  />
+                ))}
+                <Button
+                  title="+ Añadir serie"
+                  variant="secondary"
+                  onPress={() => void addSet(exercise)}
                 />
-              ))}
-              <Button
-                title="+ Añadir serie"
-                variant="secondary"
-                onPress={() => void addSet(exercise)}
-              />
-              <View style={styles.field}>
-                <Text style={styles.fieldLabel}>Notas del ejercicio</Text>
-                <TextInput
-                  defaultValue={exercise.notes}
-                  placeholder="Técnica, sensaciones..."
-                  placeholderTextColor={currentColors.placeholder}
-                  onEndEditing={(event) =>
-                    void saveSessionNotes(
-                      active.id,
-                      exercise.id,
-                      event.nativeEvent.text,
-                    ).catch((caught: unknown) =>
-                      Alert.alert(
-                        "Error al guardar",
-                        caught instanceof Error
-                          ? caught.message
-                          : "No se pudieron guardar las notas.",
-                      ),
-                    )
-                  }
-                  multiline
-                  style={[styles.input, styles.textArea]}
-                />
-              </View>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>Notas del ejercicio</Text>
+                  <TextInput
+                    defaultValue={exercise.notes}
+                    placeholder="Técnica, sensaciones..."
+                    placeholderTextColor={currentColors.placeholder}
+                    onEndEditing={(event) =>
+                      void saveSessionNotes(
+                        active.id,
+                        exercise.id,
+                        event.nativeEvent.text,
+                      ).catch((caught: unknown) =>
+                        Alert.alert(
+                          "Error al guardar",
+                          caught instanceof Error
+                            ? caught.message
+                            : "No se pudieron guardar las notas.",
+                        ),
+                      )
+                    }
+                    multiline
+                    style={[styles.input, styles.textArea]}
+                  />
+                </View>
               </Card>
             </View>
           );

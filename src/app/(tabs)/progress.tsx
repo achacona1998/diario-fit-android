@@ -506,7 +506,9 @@ function renderProgress() {
               </Text>
             </View>
             <Text style={styles.recordValue}>
-              {displayNumber(record.weight)} {weightUnit} × {record.reps}
+              {record.weight > 0
+                ? `${displayNumber(record.weight)} ${weightUnit} × ${record.reps}`
+                : `${record.reps} reps`}
             </Text>
           </Card>
         ))}

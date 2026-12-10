@@ -111,7 +111,7 @@ export type ExerciseProgressPoint = {
   date: string;
   bestWeight: number | null;
   bestReps: number | null;
-  volume: number;
+  volume: number | null;
 };
 
 export type PersonalRecord = {
@@ -1421,17 +1421,17 @@ export async function finishSession(sessionId: string): Promise<void> {
       SELECT se.id AS exercise_id, se.name, ws.weight, ws.reps
       FROM session_exercises se
       JOIN workout_sets ws ON ws.session_exercise_id = se.id
-      WHERE se.session_id = ? AND ws.weight IS NOT NULL AND ws.reps IS NOT NULL
+      WHERE se.session_id = ? AND ws.reps IS NOT NULL
       ORDER BY se.order_index, ws.set_number
     `,
       sessionId,
     );
     const grouped = new Map<
       string,
-      { name: string; sets: { weight: number; reps: number }[] }
+      { name: string; sets: { weight: number | null; reps: number }[] }
     >();
     exercises.forEach((row) => {
-      if (row.weight === null || row.reps === null) return;
+      if (row.reps === null) return;
       const key = row.name.toLocaleLowerCase("es");
       const group = grouped.get(key) || { name: row.name, sets: [] };
       group.sets.push({ weight: row.weight, reps: row.reps });
@@ -1444,25 +1444,37 @@ export async function finishSession(sessionId: string): Promise<void> {
       sessionId,
     );
     for (const group of grouped.values()) {
-      const previous = await db.getAllAsync<{ weight: number; reps: number }>(
+      const previous = await db.getAllAsync<{
+        weight: number | null;
+        reps: number;
+      }>(
         `SELECT ws.weight, ws.reps FROM workout_sets ws
          JOIN session_exercises se ON se.id = ws.session_exercise_id
          JOIN sessions s ON s.id = se.session_id
-         WHERE lower(se.name) = lower(?) AND s.id != ? AND ws.weight IS NOT NULL AND ws.reps IS NOT NULL`,
+         WHERE lower(se.name) = lower(?) AND s.id != ? AND ws.reps IS NOT NULL`,
         group.name,
         sessionId,
       );
-      const maxPreviousWeight = previous.reduce(
+      const weightedSets = group.sets.filter(
+        (set): set is { weight: number; reps: number } => set.weight !== null,
+      );
+      const previousWeighted = previous.filter(
+        (set): set is { weight: number; reps: number } => set.weight !== null,
+      );
+      const maxPreviousWeight = previousWeighted.reduce(
         (max, set) => Math.max(max, set.weight),
         0,
       );
-      const best = group.sets.reduce((current, set) =>
-        set.weight > current.weight ||
-        (set.weight === current.weight && set.reps > current.reps)
-          ? set
-          : current,
+      const best = weightedSets.reduce<{ weight: number; reps: number } | null>(
+        (current, set) =>
+          !current ||
+          set.weight > current.weight ||
+          (set.weight === current.weight && set.reps > current.reps)
+            ? set
+            : current,
+        null,
       );
-      if (best.weight > maxPreviousWeight) {
+      if (best && best.weight > maxPreviousWeight) {
         await db.runAsync(
           `INSERT INTO performance_records (id, date, exercise_name, weight, reps, type, source, session_id)
            VALUES (?, datetime('now'), ?, ?, ?, 'weight', 'auto', ?)`,
@@ -1473,14 +1485,14 @@ export async function finishSession(sessionId: string): Promise<void> {
           sessionId,
         );
       }
-      const weights = [...new Set(group.sets.map((set) => set.weight))];
+      const weights = [...new Set(weightedSets.map((set) => set.weight))];
       for (const weight of weights) {
         const bestReps = Math.max(
-          ...group.sets
+          ...weightedSets
             .filter((set) => set.weight === weight)
             .map((set) => set.reps),
         );
-        const previousReps = previous
+        const previousReps = previousWeighted
           .filter((set) => set.weight === weight)
           .reduce((max, set) => Math.max(max, set.reps), 0);
         if (previousReps > 0 && bestReps > previousReps) {
@@ -1491,6 +1503,29 @@ export async function finishSession(sessionId: string): Promise<void> {
             group.name,
             weight,
             bestReps,
+            sessionId,
+          );
+        }
+      }
+
+      // Ejercicios de peso corporal: récord por repeticiones (sin carga externa).
+      const bodyweightReps = group.sets
+        .filter((set) => set.weight === null)
+        .reduce((max, set) => Math.max(max, set.reps), 0);
+      if (bodyweightReps > 0) {
+        const previousBodyweightReps = previous
+          .filter((set) => set.weight === null)
+          .reduce((max, set) => Math.max(max, set.reps), 0);
+        if (
+          previousBodyweightReps > 0 &&
+          bodyweightReps > previousBodyweightReps
+        ) {
+          await db.runAsync(
+            `INSERT INTO performance_records (id, date, exercise_name, weight, reps, type, source, session_id)
+             VALUES (?, datetime('now'), ?, 0, ?, 'reps', 'auto', ?)`,
+            createId(),
+            group.name,
+            bodyweightReps,
             sessionId,
           );
         }
@@ -1547,8 +1582,7 @@ export async function listExerciseProgress(
   return db.getAllAsync<ExerciseProgressPoint>(
     `SELECT s.id AS sessionId, s.session_number AS sessionNumber, s.date,
             MAX(ws.weight) AS bestWeight, MAX(ws.reps) AS bestReps,
-            SUM(CASE WHEN ws.weight IS NOT NULL AND ws.reps IS NOT NULL
-                     THEN ws.weight * ws.reps ELSE 0 END) AS volume
+            SUM(CASE WHEN ws.weight IS NOT NULL THEN ws.weight * ws.reps END) AS volume
      FROM sessions s
      JOIN session_exercises se ON se.session_id = s.id
      JOIN workout_sets ws ON ws.session_exercise_id = se.id
@@ -1556,7 +1590,7 @@ export async function listExerciseProgress(
        AND (lower(se.name) = lower(?) OR se.library_exercise_id = (
          SELECT id FROM exercise_library WHERE name = ? COLLATE NOCASE
        ))
-       AND ws.weight IS NOT NULL AND ws.reps IS NOT NULL
+       AND ws.reps IS NOT NULL
        AND (? IS NULL OR s.date >= ?)
        AND (? IS NULL OR s.date <= ?)
      GROUP BY s.id, s.session_number, s.date
@@ -1579,7 +1613,7 @@ export async function listPersonalRecords(): Promise<PersonalRecord[]> {
      JOIN session_exercises se ON se.session_id = s.id
      JOIN workout_sets ws ON ws.session_exercise_id = se.id
      LEFT JOIN exercise_library el ON el.id = se.library_exercise_id
-     WHERE s.status = 'completed' AND ws.weight IS NOT NULL AND ws.reps IS NOT NULL
+     WHERE s.status = 'completed' AND ws.reps IS NOT NULL
      GROUP BY COALESCE(se.library_exercise_id, lower(se.name))
      ORDER BY exerciseName COLLATE NOCASE`,
   );
@@ -1592,13 +1626,13 @@ export async function listWeeklyMuscleVolume(
   return db.getAllAsync<WeeklyMuscleVolume>(
     `SELECT date(s.date, '-' || ((CAST(strftime('%w', s.date) AS INTEGER) + 6) % 7) || ' days') AS weekStart,
             COALESCE(NULLIF(el.muscle_group, ''), 'Sin clasificar') AS muscleGroup,
-            SUM(ws.weight * ws.reps) AS volume, COUNT(*) AS completedSets
+            SUM(COALESCE(ws.weight, 0) * ws.reps) AS volume, COUNT(*) AS completedSets
      FROM sessions s
      JOIN session_exercises se ON se.session_id = s.id
      JOIN workout_sets ws ON ws.session_exercise_id = se.id
      LEFT JOIN exercise_library el ON el.id = se.library_exercise_id
      WHERE s.status = 'completed' AND s.date >= ?
-       AND ws.weight IS NOT NULL AND ws.reps IS NOT NULL
+       AND ws.reps IS NOT NULL
      GROUP BY weekStart, muscleGroup
      ORDER BY weekStart DESC, volume DESC`,
     startDate,

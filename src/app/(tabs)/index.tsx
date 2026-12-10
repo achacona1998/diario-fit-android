@@ -331,8 +331,9 @@ function renderHome() {
               </Text>
               <Text style={styles.cardTitle}>{latestRecord.exerciseName}</Text>
               <Text style={styles.prValue}>
-                {displayNumber(latestRecord.weight)} {weightUnit} ×{" "}
-                {latestRecord.reps} reps
+                {latestRecord.weight > 0
+                  ? `${displayNumber(latestRecord.weight)} ${weightUnit} × ${latestRecord.reps} reps`
+                  : `${latestRecord.reps} reps`}
               </Text>
               <Text style={styles.metaText}>
                 {formatDate(latestRecord.date)}

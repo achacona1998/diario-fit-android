@@ -124,7 +124,10 @@ export function weekdayName(day: number): string {
   return WEEKDAYS.find((item) => item.index === day)?.title || "Día";
 }
 
-export function displayNumber(value: number | null | undefined, digits = 1): string {
+export function displayNumber(
+  value: number | null | undefined,
+  digits = 1,
+): string {
   if (value === null || value === undefined || !Number.isFinite(Number(value)))
     return "—";
   return new Intl.NumberFormat("es", { maximumFractionDigits: digits }).format(
@@ -209,7 +212,8 @@ export function buildWeeklyCoachInsights({
     return volumes;
   };
 
-  const weekdayOffset = (new Date(`${localDateString()}T12:00:00`).getDay() + 6) % 7;
+  const weekdayOffset =
+    (new Date(`${localDateString()}T12:00:00`).getDay() + 6) % 7;
   let volumeDetail =
     "Aún no hay dos periodos comparables para interpretar el volumen por grupo.";
   if (weekdayOffset > 0) {
@@ -253,7 +257,9 @@ export function buildWeeklyCoachInsights({
     )
     .sort((left, right) => right.date.localeCompare(left.date))[0];
   const recordDetail = weeklyRecord
-    ? `Récord detectado: ${weeklyRecord.exerciseName}, ${displayNumber(weeklyRecord.weight, 2)} ${weightUnit} × ${weeklyRecord.reps} reps.`
+    ? weeklyRecord.weight > 0
+      ? `Récord detectado: ${weeklyRecord.exerciseName}, ${displayNumber(weeklyRecord.weight, 2)} ${weightUnit} × ${weeklyRecord.reps} reps.`
+      : `Récord detectado: ${weeklyRecord.exerciseName}, ${weeklyRecord.reps} reps (peso corporal).`
     : "No se registraron récords nuevos esta semana.";
   insights.push({
     id: "training",
@@ -305,7 +311,10 @@ export function escapeHtml(value: string | number | null | undefined): string {
   );
 }
 
-export function formatDuration(startedAt: string, endedAt: string | null): string {
+export function formatDuration(
+  startedAt: string,
+  endedAt: string | null,
+): string {
   const end = endedAt ? new Date(endedAt).getTime() : Date.now();
   const minutes = Math.max(
     0,
@@ -359,6 +368,20 @@ export function findPreviousExercise(
   return null;
 }
 
+export function isBodyweightExercise(exercise: {
+  name: string;
+  equipment?: string | null;
+}): boolean {
+  const text = `${exercise.equipment || ""} ${exercise.name}`.toLocaleLowerCase(
+    "es",
+  );
+  if (!/\b(peso corporal|peso propio|bodyweight)\b/.test(text)) return false;
+  // "Máquina o peso corporal" y similares admiten carga externa: no son solo peso corporal.
+  return !/(barra|mancuerna|máquina|maquina|polea|rack|disco|kettlebell|banda|elástic|elastic)/.test(
+    text,
+  );
+}
+
 export function buildProgressionSuggestion({
   exercise,
   sessions,
@@ -387,12 +410,11 @@ export function buildProgressionSuggestion({
       const sets = historicalExercise.sets
         .filter(
           (set) =>
-            set.weight !== null &&
             set.reps !== null &&
-            Number.isFinite(set.weight) &&
             Number.isFinite(set.reps) &&
-            set.weight >= 0 &&
-            set.reps >= 0,
+            set.reps >= 0 &&
+            (set.weight === null ||
+              (Number.isFinite(set.weight) && set.weight >= 0)),
         )
         .slice(0, exercise.targetSets);
       if (!sets.length) return [];
@@ -425,6 +447,10 @@ export function buildProgressionSuggestion({
     return "Sin historial suficiente. Registra la carga inicial; la app no cambiará el peso automáticamente.";
 
   const latestWeight = history[0].bestWeight;
+  const loadLabel =
+    latestWeight !== null && latestWeight > 0
+      ? `${displayNumber(latestWeight)} ${weightUnit}`
+      : "la misma carga (peso corporal)";
   const recentSleepReadings = sessions
     .filter(
       (session) =>
@@ -450,15 +476,14 @@ export function buildProgressionSuggestion({
       : null,
   ].filter((note): note is string => note !== null);
   if (recoveryNotes.length) {
-    return `Propuesta: mantén ${displayNumber(latestWeight)} ${weightUnit} y revisa cómo te sientes antes de progresar. Motivo: registraste ${recoveryNotes.join(" y ")} en esta sesión.`;
+    return `Propuesta: mantén ${loadLabel} y revisa cómo te sientes antes de progresar. Motivo: registraste ${recoveryNotes.join(" y ")} en esta sesión.`;
   }
 
-  if (history.length >= 2 && history.slice(0, 2).every((item) => item.readyToProgress)) {
-    const bodyweightExercise =
-      /^(peso corporal|peso propio|bodyweight)\b/i.test(
-        (exercise.equipment || "").trim(),
-      ) ||
-      /\b(peso corporal|peso propio|bodyweight)\b/i.test(exercise.name);
+  if (
+    history.length >= 2 &&
+    history.slice(0, 2).every((item) => item.readyToProgress)
+  ) {
+    const bodyweightExercise = isBodyweightExercise(exercise);
     if (bodyweightExercise || latestWeight === null || latestWeight <= 0) {
       return "Propuesta: conserva la carga y progresa con repeticiones o dificultad. Motivo: alcanzaste el rango objetivo en dos sesiones; no se sugiere aumentar una carga corporal o nula.";
     }
@@ -473,7 +498,7 @@ export function buildProgressionSuggestion({
     : belowTarget
       ? "alguna serie quedó bajo el rango o el RIR objetivo"
       : "la progresión aún no se repite en dos sesiones consecutivas";
-  return `Propuesta: mantén ${displayNumber(latestWeight)} ${weightUnit} e intenta completar el rango con el RIR objetivo. Motivo: ${reason}.`;
+  return `Propuesta: mantén ${loadLabel} e intenta completar el rango con el RIR objetivo. Motivo: ${reason}.`;
 }
 
 export function exerciseGroupLabel(

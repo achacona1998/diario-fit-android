@@ -9,12 +9,20 @@ import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
 
 export default function SessionsScreen() {
-  const { sessions, weekSessions, weightUnit, presentationMode, removeSession } = useWorkout();
+  const {
+    sessions,
+    weekSessions,
+    weightUnit,
+    presentationMode,
+    removeSession,
+  } = useWorkout();
   const { styles } = useThemeStyles();
-  function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
+  function renderHeader(title: string, subtitle: string) {
+    return <ScreenHeader title={title} subtitle={subtitle} />;
+  }
   return <ScreenContainer>{renderSessions()}</ScreenContainer>;
 
-function renderSessions() {
+  function renderSessions() {
     const days = weekSessions;
     return (
       <>
@@ -35,20 +43,22 @@ function renderSessions() {
                 key={session.id}
                 session={session}
                 onOpen={() => showSessionAlert(session)}
-                onDelete={presentationMode ? undefined : () =>
-                  Alert.alert(
-                    "Borrar sesión",
-                    "Esta acción no se puede deshacer.",
-                    [
-                      { text: "Cancelar", style: "cancel" },
-                      {
-                        text: "Borrar",
-                        style: "destructive",
-                        onPress: () =>
-                          void removeSession(session.id),
-                      },
-                    ],
-                  )
+                onDelete={
+                  presentationMode
+                    ? undefined
+                    : () =>
+                        Alert.alert(
+                          "Borrar sesión",
+                          "Esta acción no se puede deshacer.",
+                          [
+                            { text: "Cancelar", style: "cancel" },
+                            {
+                              text: "Borrar",
+                              style: "destructive",
+                              onPress: () => void removeSession(session.id),
+                            },
+                          ],
+                        )
                 }
               />
             ))
@@ -64,20 +74,22 @@ function renderSessions() {
               key={session.id}
               session={session}
               onOpen={() => showSessionAlert(session)}
-              onDelete={presentationMode ? undefined : () =>
-                Alert.alert(
-                  "Borrar sesión",
-                  "Esta acción no se puede deshacer.",
-                  [
-                    { text: "Cancelar", style: "cancel" },
-                    {
-                      text: "Borrar",
-                      style: "destructive",
-                      onPress: () =>
-                        void removeSession(session.id),
-                    },
-                  ],
-                )
+              onDelete={
+                presentationMode
+                  ? undefined
+                  : () =>
+                      Alert.alert(
+                        "Borrar sesión",
+                        "Esta acción no se puede deshacer.",
+                        [
+                          { text: "Cancelar", style: "cancel" },
+                          {
+                            text: "Borrar",
+                            style: "destructive",
+                            onPress: () => void removeSession(session.id),
+                          },
+                        ],
+                      )
               }
             />
           ))}
@@ -85,14 +97,15 @@ function renderSessions() {
     );
   }
 
-function showSessionAlert(session: WorkoutSession) {
+  function showSessionAlert(session: WorkoutSession) {
     const details = session.exercises
       .map((exercise) => {
         const sets = exercise.sets
-          .filter((set) => set.weight !== null && set.reps !== null)
-          .map(
-            (set) =>
-              `${displayNumber(set.weight)} ${weightUnit} × ${set.reps} · RIR ${displayNumber(set.rir)}`,
+          .filter((set) => set.reps !== null)
+          .map((set) =>
+            set.weight === null
+              ? `${set.reps} reps · RIR ${displayNumber(set.rir)}`
+              : `${displayNumber(set.weight)} ${weightUnit} × ${set.reps} · RIR ${displayNumber(set.rir)}`,
           )
           .join("\n");
         return `${exercise.name}\n${sets || "Sin series registradas"}${exercise.notes ? `\nNotas: ${exercise.notes}` : ""}`;

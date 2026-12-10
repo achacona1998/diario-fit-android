@@ -1,4 +1,12 @@
-import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { router } from "expo-router";
 import { Alert } from "react-native";
 import { AndroidImportance } from "expo-notifications";
@@ -8,22 +16,73 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import {
-  addSessionExercise, addWorkoutSet, beginSession, createManualPerformance,
-  deleteRoutine, deleteSession, deleteSessionExercise, deleteWorkoutSet,
-  exportDatabaseBackup, finishSession, getActiveSession,
-  getPlannedWorkoutCount, getSettings, getWeekStart, importDatabaseBackup, listExerciseProgress,
-  listExerciseLibrary, listMeasurements, listPersonalRecords, listPerformanceRecords, listProgressExerciseNames,
-  listRecentSessions, listRoutines, listSessionsForWeek, listWeeklyMuscleVolume, listWeeklySessionCounts,
-  restoreWorkoutSet, saveMeasurement, saveExerciseLibraryEntry, saveRoutine, setSetting, updateSessionContext,
-  updateSessionNotes, updateWorkoutSet, type ExerciseTemplate, type ExerciseProgressPoint, type ExerciseLibraryEntry, type PersonalRecord,
-  type Measurement, type PerformanceRecord, type Routine, type SessionContext, type WorkoutSession, type WorkoutSet,
-  type WeeklyMuscleVolume, type WeeklySessionCount
+  addSessionExercise,
+  addWorkoutSet,
+  beginSession,
+  createManualPerformance,
+  deleteRoutine,
+  deleteSession,
+  deleteSessionExercise,
+  deleteWorkoutSet,
+  exportDatabaseBackup,
+  finishSession,
+  getActiveSession,
+  getPlannedWorkoutCount,
+  getSettings,
+  getWeekStart,
+  importDatabaseBackup,
+  listExerciseProgress,
+  listExerciseLibrary,
+  listMeasurements,
+  listPersonalRecords,
+  listPerformanceRecords,
+  listProgressExerciseNames,
+  listRecentSessions,
+  listRoutines,
+  listSessionsForWeek,
+  listWeeklyMuscleVolume,
+  listWeeklySessionCounts,
+  restoreWorkoutSet,
+  saveMeasurement,
+  saveExerciseLibraryEntry,
+  saveRoutine,
+  setSetting,
+  updateSessionContext,
+  updateSessionNotes,
+  updateWorkoutSet,
+  type ExerciseTemplate,
+  type ExerciseProgressPoint,
+  type ExerciseLibraryEntry,
+  type PersonalRecord,
+  type Measurement,
+  type PerformanceRecord,
+  type Routine,
+  type SessionContext,
+  type WorkoutSession,
+  type WorkoutSet,
+  type WeeklyMuscleVolume,
+  type WeeklySessionCount,
 } from "../database";
 import {
-  EMPTY_HEADER, MEASURE_FIELDS, csvRow, displayNumber, escapeHtml,
-  findPreviousExercise, formatDate, isValidDateInput, localDateString, makeId, parseNullable,
-  parseOptionalDecimal, sessionDuration, type HeaderDefaults, type ModalKind, type ProgressMetric,
-  type ProgressRange, type Screen
+  EMPTY_HEADER,
+  MEASURE_FIELDS,
+  csvRow,
+  displayNumber,
+  escapeHtml,
+  findPreviousExercise,
+  formatDate,
+  isBodyweightExercise,
+  isValidDateInput,
+  localDateString,
+  makeId,
+  parseNullable,
+  parseOptionalDecimal,
+  sessionDuration,
+  type HeaderDefaults,
+  type ModalKind,
+  type ProgressMetric,
+  type ProgressRange,
+  type Screen,
 } from "../utils/workout";
 import {
   decryptBackup,
@@ -33,210 +92,213 @@ import {
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false
-  })
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
 });
 
 function useWorkoutController() {
-const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(true);
 
-const [error, setError] = useState("");
+  const [error, setError] = useState("");
 
-const [routines, setRoutines] = useState<Routine[]>([]);
+  const [routines, setRoutines] = useState<Routine[]>([]);
 
-const [exerciseLibrary, setExerciseLibrary] = useState<
+  const [exerciseLibrary, setExerciseLibrary] = useState<
     ExerciseLibraryEntry[]
   >([]);
 
-const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [sessions, setSessions] = useState<WorkoutSession[]>([]);
 
-const [weekSessions, setWeekSessions] = useState<WorkoutSession[]>([]);
+  const [weekSessions, setWeekSessions] = useState<WorkoutSession[]>([]);
 
-const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [measurements, setMeasurements] = useState<Measurement[]>([]);
 
-const [records, setRecords] = useState<PerformanceRecord[]>([]);
+  const [records, setRecords] = useState<PerformanceRecord[]>([]);
 
-const [personalRecords, setPersonalRecords] = useState<PersonalRecord[]>([]);
+  const [personalRecords, setPersonalRecords] = useState<PersonalRecord[]>([]);
 
-const [weeklyMuscleVolume, setWeeklyMuscleVolume] = useState<
+  const [weeklyMuscleVolume, setWeeklyMuscleVolume] = useState<
     WeeklyMuscleVolume[]
   >([]);
 
-const [weeklySessionCounts, setWeeklySessionCounts] = useState<
+  const [weeklySessionCounts, setWeeklySessionCounts] = useState<
     WeeklySessionCount[]
   >([]);
 
-const [plannedWorkoutCount, setPlannedWorkoutCount] = useState(0);
+  const [plannedWorkoutCount, setPlannedWorkoutCount] = useState(0);
 
-const [progressExercises, setProgressExercises] = useState<string[]>([]);
+  const [progressExercises, setProgressExercises] = useState<string[]>([]);
 
-const [selectedProgressExercise, setSelectedProgressExercise] = useState("");
+  const [selectedProgressExercise, setSelectedProgressExercise] = useState("");
 
-const [progressRange, setProgressRange] = useState<ProgressRange>("month");
+  const [progressRange, setProgressRange] = useState<ProgressRange>("month");
 
-const [progressRangeStartInput, setProgressRangeStartInput] = useState(
+  const [progressRangeStartInput, setProgressRangeStartInput] = useState(
     `${localDateString().slice(0, 7)}-01`,
   );
 
-const [progressRangeEndInput, setProgressRangeEndInput] =
+  const [progressRangeEndInput, setProgressRangeEndInput] =
     useState(localDateString());
 
-const [progressMetric, setProgressMetric] =
+  const [progressMetric, setProgressMetric] =
     useState<ProgressMetric>("weight");
 
-const [exerciseProgress, setExerciseProgress] = useState<
+  const [exerciseProgress, setExerciseProgress] = useState<
     ExerciseProgressPoint[]
   >([]);
 
-const [progressLoading, setProgressLoading] = useState(false);
+  const [progressLoading, setProgressLoading] = useState(false);
 
-const [progressError, setProgressError] = useState("");
+  const [progressError, setProgressError] = useState("");
 
-const [active, setActive] = useState<WorkoutSession | null>(null);
+  const [active, setActive] = useState<WorkoutSession | null>(null);
 
-const [settings, setSettings] = useState<Record<string, string>>({});
-const presentationMode = settings.presentation_mode === "true";
-const presentationModeToggleRef = useRef(false);
+  const [settings, setSettings] = useState<Record<string, string>>({});
+  const presentationMode = settings.presentation_mode === "true";
+  const presentationModeToggleRef = useRef(false);
 
-const [profileName, setProfileName] = useState("");
+  const [profileName, setProfileName] = useState("");
 
-const [profileTrainingDays, setProfileTrainingDays] = useState<number[]>([]);
+  const [profileTrainingDays, setProfileTrainingDays] = useState<number[]>([]);
 
-const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
-const [onboardingName, setOnboardingName] = useState("");
+  const [onboardingName, setOnboardingName] = useState("");
 
-const [onboardingWeight, setOnboardingWeight] = useState("");
+  const [onboardingWeight, setOnboardingWeight] = useState("");
 
-const [onboardingSystem, setOnboardingSystem] = useState<
+  const [onboardingSystem, setOnboardingSystem] = useState<
     "metric" | "imperial"
   >("metric");
 
-const [onboardingDays, setOnboardingDays] = useState<number[]>([]);
+  const [onboardingDays, setOnboardingDays] = useState<number[]>([]);
 
-const [onboardingSaving, setOnboardingSaving] = useState(false);
+  const [onboardingSaving, setOnboardingSaving] = useState(false);
 
-const [modal, setModal] = useState<ModalKind>(null);
+  const [modal, setModal] = useState<ModalKind>(null);
 
-const [routineSaving, setRoutineSaving] = useState(false);
-const routineSavingRef = useRef(false);
+  const [routineSaving, setRoutineSaving] = useState(false);
+  const routineSavingRef = useRef(false);
 
-const [editingRoutineId, setEditingRoutineId] = useState<string | null>(null);
+  const [editingRoutineId, setEditingRoutineId] = useState<string | null>(null);
 
-const [editingExerciseId, setEditingExerciseId] = useState<string | null>(
+  const [editingExerciseId, setEditingExerciseId] = useState<string | null>(
     null,
   );
 
-const [libraryExerciseId, setLibraryExerciseId] = useState<string | null>(
+  const [libraryExerciseId, setLibraryExerciseId] = useState<string | null>(
     null,
   );
 
-const [libraryRoutineId, setLibraryRoutineId] = useState<string | null>(null);
+  const [libraryRoutineId, setLibraryRoutineId] = useState<string | null>(null);
 
-const [libraryUseForSession, setLibraryUseForSession] = useState(false);
+  const [libraryUseForSession, setLibraryUseForSession] = useState(false);
 
-const [librarySearch, setLibrarySearch] = useState("");
+  const [librarySearch, setLibrarySearch] = useState("");
 
-const [libraryMuscleFilter, setLibraryMuscleFilter] = useState("");
+  const [libraryMuscleFilter, setLibraryMuscleFilter] = useState("");
 
-const [libraryFormOpen, setLibraryFormOpen] = useState(false);
+  const [libraryFormOpen, setLibraryFormOpen] = useState(false);
 
-const [libraryEditingId, setLibraryEditingId] = useState<string | null>(null);
+  const [libraryEditingId, setLibraryEditingId] = useState<string | null>(null);
 
-const [libraryName, setLibraryName] = useState("");
+  const [libraryName, setLibraryName] = useState("");
 
-const [libraryMuscleGroup, setLibraryMuscleGroup] = useState("");
+  const [libraryMuscleGroup, setLibraryMuscleGroup] = useState("");
 
-const [libraryEquipment, setLibraryEquipment] = useState("");
+  const [libraryEquipment, setLibraryEquipment] = useState("");
 
-const [libraryInstructions, setLibraryInstructions] = useState("");
+  const [libraryInstructions, setLibraryInstructions] = useState("");
 
-const [groupRoutineId, setGroupRoutineId] = useState<string | null>(null);
+  const [groupRoutineId, setGroupRoutineId] = useState<string | null>(null);
 
-const [groupSelectedIds, setGroupSelectedIds] = useState<string[]>([]);
+  const [groupSelectedIds, setGroupSelectedIds] = useState<string[]>([]);
 
-const [groupType, setGroupType] = useState<"superset" | "circuit">(
+  const [groupType, setGroupType] = useState<"superset" | "circuit">(
     "superset",
   );
 
-const [editMeasurement, setEditMeasurement] = useState<Measurement | null>(
+  const [editMeasurement, setEditMeasurement] = useState<Measurement | null>(
     null,
   );
 
-const [selectedDays, setSelectedDays] = useState<number[]>([]);
+  const [selectedDays, setSelectedDays] = useState<number[]>([]);
 
-const [routineName, setRoutineName] = useState("");
+  const [routineName, setRoutineName] = useState("");
 
-const [routineNotes, setRoutineNotes] = useState("");
+  const [routineNotes, setRoutineNotes] = useState("");
 
-const [exerciseName, setExerciseName] = useState("");
+  const [exerciseName, setExerciseName] = useState("");
 
-const [targetSets, setTargetSets] = useState("3");
+  const [targetSets, setTargetSets] = useState("3");
 
-const [minReps, setMinReps] = useState("8");
+  const [minReps, setMinReps] = useState("8");
 
-const [maxReps, setMaxReps] = useState("12");
+  const [maxReps, setMaxReps] = useState("12");
 
-const [targetRir, setTargetRir] = useState("2");
+  const [targetRir, setTargetRir] = useState("2");
 
-const [targetWeight, setTargetWeight] = useState("");
+  const [targetWeight, setTargetWeight] = useState("");
 
-const [restSeconds, setRestSeconds] = useState("90");
+  const [restSeconds, setRestSeconds] = useState("90");
 
-const [measureValues, setMeasureValues] = useState<Record<string, string>>(
+  const [measureValues, setMeasureValues] = useState<Record<string, string>>(
     {},
   );
 
-const [performanceWeight, setPerformanceWeight] = useState("");
+  const [performanceWeight, setPerformanceWeight] = useState("");
 
-const [performanceReps, setPerformanceReps] = useState("");
+  const [performanceReps, setPerformanceReps] = useState("");
 
-const [performanceExercise, setPerformanceExercise] = useState("");
+  const [performanceExercise, setPerformanceExercise] = useState("");
 
-const [conclusion, setConclusion] = useState("");
+  const [conclusion, setConclusion] = useState("");
 
-const [energyRating, setEnergyRating] = useState<number | null>(null);
+  const [energyRating, setEnergyRating] = useState<number | null>(null);
 
-const [sleepHoursInput, setSleepHoursInput] = useState("");
+  const [sleepHoursInput, setSleepHoursInput] = useState("");
 
-const [waterMlInput, setWaterMlInput] = useState("");
+  const [waterMlInput, setWaterMlInput] = useState("");
 
-const [discomfortInput, setDiscomfortInput] = useState("");
+  const [discomfortInput, setDiscomfortInput] = useState("");
 
-const [supplementsInput, setSupplementsInput] = useState("");
+  const [supplementsInput, setSupplementsInput] = useState("");
 
-const [sessionContextExpanded, setSessionContextExpanded] = useState(true);
+  const [sessionContextExpanded, setSessionContextExpanded] = useState(true);
 
-const [sessionContextError, setSessionContextError] = useState("");
+  const [sessionContextError, setSessionContextError] = useState("");
 
-const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
-const restEndAtRef = useRef<number | null>(null);
-const restNotificationIdRef = useRef<string | null>(null);
-const restTimerRestoredRef = useRef(false);
+  const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
+  const restEndAtRef = useRef<number | null>(null);
+  const restNotificationIdRef = useRef<string | null>(null);
+  const restTimerRestoredRef = useRef(false);
 
-const [, setElapsedMinuteTick] = useState(0);
+  const [, setElapsedMinuteTick] = useState(0);
 
-const [undoSetSnapshot, setUndoSetSnapshot] = useState<{
+  const [undoSetSnapshot, setUndoSetSnapshot] = useState<{
     exerciseId: string;
     set: WorkoutSet;
   } | null>(null);
 
-const [toast, setToast] = useState("");
+  const [toast, setToast] = useState("");
 
-const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderEnabled, setReminderEnabled] = useState(false);
 
-const [reminderTime, setReminderTime] = useState("18:00");
+  const [reminderTime, setReminderTime] = useState("18:00");
 
-const [headerDefaults, setHeaderDefaults] =
+  const [headerDefaults, setHeaderDefaults] =
     useState<HeaderDefaults>(EMPTY_HEADER);
 
-const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-const weightUnit = settings.system === "imperial" ? "lb" : "kg";
+  const weightUnit = settings.system === "imperial" ? "lb" : "kg";
 
-const lengthUnit = settings.system === "imperial" ? "in" : "cm";
+  const lengthUnit = settings.system === "imperial" ? "in" : "cm";
 
-const progressDateBounds = useMemo(() => {
+  const progressDateBounds = useMemo(() => {
     const today = localDateString();
     if (progressRange === "week")
       return { startDate: getWeekStart(), endDate: today };
@@ -250,16 +312,16 @@ const progressDateBounds = useMemo(() => {
     return { startDate: null, endDate: null };
   }, [progressRange, progressRangeStartInput, progressRangeEndInput]);
 
-const todayRoutine = useMemo(
+  const todayRoutine = useMemo(
     () =>
       routines.find((routine) => routine.days.includes(new Date().getDay())) ||
       null,
     [routines],
   );
 
-const lastMeasure = measurements[0] || null;
+  const lastMeasure = measurements[0] || null;
 
-function notify(message: string) {
+  function notify(message: string) {
     setUndoSetSnapshot(null);
     setToast(message);
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -269,7 +331,7 @@ function notify(message: string) {
     }, 2600);
   }
 
-function notifyUndo(
+  function notifyUndo(
     message: string,
     snapshot: { exerciseId: string; set: WorkoutSet },
   ) {
@@ -282,7 +344,7 @@ function notifyUndo(
     }, 5000);
   }
 
-async function refresh() {
+  async function refresh() {
     const firstAnalyticsWeek = new Date(`${getWeekStart()}T12:00:00`);
     firstAnalyticsWeek.setDate(firstAnalyticsWeek.getDate() - 7 * 7);
     const analyticsStartDate = localDateString(firstAnalyticsWeek);
@@ -377,7 +439,7 @@ async function refresh() {
     });
   }
 
-const readSessionContext = useCallback((): {
+  const readSessionContext = useCallback((): {
     context: SessionContext | null;
     error: string;
   } => {
@@ -425,7 +487,7 @@ const readSessionContext = useCallback((): {
     supplementsInput,
   ]);
 
-useEffect(() => {
+  useEffect(() => {
     const startupTimer = setTimeout(() => {
       void refresh()
         .catch((caught: unknown) =>
@@ -443,7 +505,7 @@ useEffect(() => {
     };
   }, []);
 
-useEffect(() => {
+  useEffect(() => {
     const syncTimer = setTimeout(() => {
       setEnergyRating(active?.energyRating ?? null);
       setSleepHoursInput(
@@ -471,7 +533,7 @@ useEffect(() => {
     active?.supplements,
   ]);
 
-useEffect(() => {
+  useEffect(() => {
     if (!active) return;
     const { context, error: validationError } = readSessionContext();
     if (!context) {
@@ -506,7 +568,7 @@ useEffect(() => {
     readSessionContext,
   ]);
 
-useEffect(() => {
+  useEffect(() => {
     if (!active) return;
     const timer = setInterval(
       () => setElapsedMinuteTick((tick) => tick + 1),
@@ -515,7 +577,7 @@ useEffect(() => {
     return () => clearInterval(timer);
   }, [active]);
 
-useEffect(() => {
+  useEffect(() => {
     if (!selectedProgressExercise) return;
     const { startDate, endDate } = progressDateBounds;
     if (
@@ -563,12 +625,9 @@ useEffect(() => {
       current = false;
       clearTimeout(loadTimer);
     };
-  }, [
-    selectedProgressExercise,
-    progressDateBounds,
-  ]);
+  }, [selectedProgressExercise, progressDateBounds]);
 
-useEffect(() => {
+  useEffect(() => {
     if (secondsRemaining === null) return;
     const updateRemaining = () => {
       const endAt = restEndAtRef.current;
@@ -599,7 +658,7 @@ useEffect(() => {
     return () => clearInterval(timer);
   }, [secondsRemaining]);
 
-async function run(action: () => Promise<void>, success?: string) {
+  async function run(action: () => Promise<void>, success?: string) {
     try {
       await action();
       await refresh();
@@ -614,31 +673,28 @@ async function run(action: () => Promise<void>, success?: string) {
     }
   }
 
-async function removeRoutine(routineId: string) {
+  async function removeRoutine(routineId: string) {
     await run(() => deleteRoutine(routineId), "Rutina eliminada.");
   }
 
-async function removeSession(sessionId: string) {
+  async function removeSession(sessionId: string) {
     await run(() => deleteSession(sessionId), "Sesión eliminada.");
   }
 
-async function removeSessionExercise(exerciseId: string) {
+  async function removeSessionExercise(exerciseId: string) {
     await run(() => deleteSessionExercise(exerciseId));
   }
 
-async function saveRoutineOrder(routine: Routine) {
-    await run(
-      () => saveRoutine(routine),
-      "Orden de ejercicios guardado.",
-    );
+  async function saveRoutineOrder(routine: Routine) {
+    await run(() => saveRoutine(routine), "Orden de ejercicios guardado.");
   }
 
-async function persistSetting(key: string, value: string) {
+  async function persistSetting(key: string, value: string) {
     await setSetting(key, value);
     setSettings((current) => ({ ...current, [key]: value }));
   }
 
-async function togglePresentationMode() {
+  async function togglePresentationMode() {
     if (presentationModeToggleRef.current) return;
     presentationModeToggleRef.current = true;
     const enabled = !presentationMode;
@@ -655,7 +711,7 @@ async function togglePresentationMode() {
     }
   }
 
-async function saveSessionNotes(
+  async function saveSessionNotes(
     sessionId: string,
     exerciseId: string,
     notes: string,
@@ -663,7 +719,7 @@ async function saveSessionNotes(
     await updateSessionNotes(sessionId, exerciseId, notes);
   }
 
-async function completeOnboarding() {
+  async function completeOnboarding() {
     const name = onboardingName.trim();
     const weight =
       onboardingWeight.trim() === "" ? null : Number(onboardingWeight);
@@ -720,7 +776,7 @@ async function completeOnboarding() {
     }
   }
 
-async function saveProfile() {
+  async function saveProfile() {
     const name = profileName.trim();
     if (!name) {
       Alert.alert(
@@ -737,7 +793,7 @@ async function saveProfile() {
     }, "Perfil actualizado.");
   }
 
-function openRoutine(routine?: Routine) {
+  function openRoutine(routine?: Routine) {
     setEditingRoutineId(routine?.id || null);
     setRoutineName(routine?.name || "");
     setRoutineNotes(routine?.notes || "");
@@ -745,7 +801,7 @@ function openRoutine(routine?: Routine) {
     setModal("routine");
   }
 
-function openExercise(routineId: string, exercise?: ExerciseTemplate) {
+  function openExercise(routineId: string, exercise?: ExerciseTemplate) {
     setEditingRoutineId(routineId);
     setEditingExerciseId(exercise?.id || null);
     setLibraryExerciseId(exercise?.libraryExerciseId || null);
@@ -759,7 +815,7 @@ function openExercise(routineId: string, exercise?: ExerciseTemplate) {
     setModal("exercise");
   }
 
-function changeExerciseName(name: string) {
+  function changeExerciseName(name: string) {
     setExerciseName(name);
     const selected = exerciseLibrary.find(
       (entry) => entry.id === libraryExerciseId,
@@ -767,7 +823,7 @@ function changeExerciseName(name: string) {
     if (selected && selected.name !== name.trim()) setLibraryExerciseId(null);
   }
 
-function openExerciseLibrary(
+  function openExerciseLibrary(
     routineId: string | null = null,
     useForSession = false,
   ) {
@@ -779,7 +835,7 @@ function openExerciseLibrary(
     setModal("library");
   }
 
-function closeExerciseLibrary() {
+  function closeExerciseLibrary() {
     const targetModal = libraryRoutineId
       ? "exercise"
       : libraryUseForSession
@@ -790,7 +846,7 @@ function closeExerciseLibrary() {
     setLibraryUseForSession(false);
   }
 
-function openLibraryForm(entry?: ExerciseLibraryEntry) {
+  function openLibraryForm(entry?: ExerciseLibraryEntry) {
     setLibraryEditingId(entry?.id || null);
     setLibraryName(entry?.name || "");
     setLibraryMuscleGroup(entry?.muscleGroup || "");
@@ -800,7 +856,7 @@ function openLibraryForm(entry?: ExerciseLibraryEntry) {
     setLibraryFormOpen(true);
   }
 
-function selectLibraryEntry(entry: ExerciseLibraryEntry) {
+  function selectLibraryEntry(entry: ExerciseLibraryEntry) {
     const targetRoutineId = libraryRoutineId;
     const useForSession = libraryUseForSession;
     setLibraryExerciseId(entry.id);
@@ -815,7 +871,7 @@ function selectLibraryEntry(entry: ExerciseLibraryEntry) {
     setLibraryUseForSession(false);
   }
 
-async function persistLibraryEntry() {
+  async function persistLibraryEntry() {
     if (!libraryName.trim() || !libraryMuscleGroup.trim()) {
       notify("Indica el nombre del ejercicio y su grupo muscular.");
       return;
@@ -841,7 +897,7 @@ async function persistLibraryEntry() {
     }, "Ejercicio guardado en la biblioteca.");
   }
 
-async function persistRoutine() {
+  async function persistRoutine() {
     if (routineSavingRef.current) return;
     const routine: Routine = {
       id: editingRoutineId || makeId(),
@@ -894,7 +950,7 @@ async function persistRoutine() {
     }
   }
 
-async function persistExercise() {
+  async function persistExercise() {
     const min = Number(minReps),
       max = Number(maxReps);
     if (
@@ -942,14 +998,14 @@ async function persistExercise() {
     }, "Ejercicio guardado.");
   }
 
-function openExerciseGrouping(routine: Routine) {
+  function openExerciseGrouping(routine: Routine) {
     setGroupRoutineId(routine.id);
     setGroupSelectedIds([]);
     setGroupType("superset");
     setModal("group");
   }
 
-async function persistExerciseGrouping() {
+  async function persistExerciseGrouping() {
     const routine = routines.find((item) => item.id === groupRoutineId);
     if (!routine || groupSelectedIds.length < 2) {
       notify("Selecciona al menos dos ejercicios para crear un grupo.");
@@ -978,7 +1034,7 @@ async function persistExerciseGrouping() {
     );
   }
 
-async function clearExerciseGrouping(routine: Routine, groupId: string) {
+  async function clearExerciseGrouping(routine: Routine, groupId: string) {
     await run(
       () =>
         saveRoutine({
@@ -993,7 +1049,7 @@ async function clearExerciseGrouping(routine: Routine, groupId: string) {
     );
   }
 
-async function duplicateRoutine(routine: Routine) {
+  async function duplicateRoutine(routine: Routine) {
     const groupIds = new Map<string, string>();
     const copy: Routine = {
       ...routine,
@@ -1022,7 +1078,7 @@ async function duplicateRoutine(routine: Routine) {
     }
   }
 
-async function startWorkout(routine: Routine | null) {
+  async function startWorkout(routine: Routine | null) {
     if (active) {
       navigateTo("Entrenar");
       return;
@@ -1050,12 +1106,12 @@ async function startWorkout(routine: Routine | null) {
     }, "Sesión iniciada. Se guardará en este teléfono.");
   }
 
-async function saveSet(set: WorkoutSet) {
+  async function saveSet(set: WorkoutSet) {
     await updateWorkoutSet(set);
     await refresh();
   }
 
-async function removeSetWithUndo(set: WorkoutSet, exerciseId: string) {
+  async function removeSetWithUndo(set: WorkoutSet, exerciseId: string) {
     try {
       await deleteWorkoutSet(set.id, exerciseId);
       await refresh();
@@ -1068,7 +1124,7 @@ async function removeSetWithUndo(set: WorkoutSet, exerciseId: string) {
     }
   }
 
-async function undoSetRemoval() {
+  async function undoSetRemoval() {
     if (!undoSetSnapshot) return;
     const snapshot = undoSetSnapshot;
     setUndoSetSnapshot(null);
@@ -1085,7 +1141,7 @@ async function undoSetRemoval() {
     }
   }
 
-async function copyPreviousSet(set: WorkoutSet, previous: WorkoutSet) {
+  async function copyPreviousSet(set: WorkoutSet, previous: WorkoutSet) {
     await saveSet({
       ...set,
       weight: previous.weight,
@@ -1096,7 +1152,7 @@ async function copyPreviousSet(set: WorkoutSet, previous: WorkoutSet) {
     notify(`Serie ${set.setNumber} copiada.`);
   }
 
-async function cancelScheduledRestNotifications(knownId: string | null) {
+  async function cancelScheduledRestNotifications(knownId: string | null) {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     const pending = scheduled.filter(
       (item) =>
@@ -1110,7 +1166,7 @@ async function cancelScheduledRestNotifications(knownId: string | null) {
     );
   }
 
-async function clearRestTimer(cancelNotification: boolean) {
+  async function clearRestTimer(cancelNotification: boolean) {
     const notificationId = restNotificationIdRef.current;
     restEndAtRef.current = null;
     restNotificationIdRef.current = null;
@@ -1136,15 +1192,14 @@ async function clearRestTimer(cancelNotification: boolean) {
           : "No se pudo guardar el estado del temporizador.",
       );
     }
-    if (errors.length)
-      Alert.alert("Temporizador", errors.join("\n"));
+    if (errors.length) Alert.alert("Temporizador", errors.join("\n"));
   }
 
-async function cancelRestTimer() {
+  async function cancelRestTimer() {
     await clearRestTimer(true);
   }
 
-async function scheduleRestNotification(
+  async function scheduleRestNotification(
     endAt: number,
     allowPermissionRequest = true,
   ): Promise<string | null> {
@@ -1174,7 +1229,7 @@ async function scheduleRestNotification(
     });
   }
 
-async function setRestTimerDeadline(endAt: number) {
+  async function setRestTimerDeadline(endAt: number) {
     const remaining = Math.ceil((endAt - Date.now()) / 1000);
     if (!Number.isFinite(endAt) || remaining <= 0) {
       await cancelRestTimer();
@@ -1195,7 +1250,9 @@ async function setRestTimerDeadline(endAt: number) {
       notificationId = await scheduleRestNotification(endAt);
     } catch {
       notificationFailed = true;
-      notify("El temporizador está activo, pero no se pudo programar el aviso.");
+      notify(
+        "El temporizador está activo, pero no se pudo programar el aviso.",
+      );
     }
     restNotificationIdRef.current = notificationId;
     try {
@@ -1217,8 +1274,10 @@ async function setRestTimerDeadline(endAt: number) {
       );
   }
 
-async function startRestTimer(seconds: number) {
-    const duration = Number.isFinite(seconds) ? Math.max(0, Math.ceil(seconds)) : 0;
+  async function startRestTimer(seconds: number) {
+    const duration = Number.isFinite(seconds)
+      ? Math.max(0, Math.ceil(seconds))
+      : 0;
     if (duration <= 0) {
       await cancelRestTimer();
       return;
@@ -1226,7 +1285,7 @@ async function startRestTimer(seconds: number) {
     await setRestTimerDeadline(Date.now() + duration * 1000);
   }
 
-async function extendRestTimer(seconds: number) {
+  async function extendRestTimer(seconds: number) {
     const currentEndAt = restEndAtRef.current;
     if (currentEndAt === null || !Number.isFinite(seconds) || seconds <= 0)
       return;
@@ -1235,7 +1294,7 @@ async function extendRestTimer(seconds: number) {
     );
   }
 
-async function restoreRestTimer(value: string) {
+  async function restoreRestTimer(value: string) {
     if (restTimerRestoredRef.current || !value) {
       restTimerRestoredRef.current = true;
       return;
@@ -1262,9 +1321,7 @@ async function restoreRestTimer(value: string) {
       return;
     }
     const notificationId =
-      typeof parsed.notificationId === "string"
-        ? parsed.notificationId
-        : null;
+      typeof parsed.notificationId === "string" ? parsed.notificationId : null;
     if (parsed.endsAt <= Date.now()) {
       restNotificationIdRef.current = notificationId;
       await cancelRestTimer();
@@ -1307,17 +1364,27 @@ async function restoreRestTimer(value: string) {
     }
   }
 
-async function completeSet(set: WorkoutSet) {
-    if (set.reps === null || set.reps < 1 || set.weight === null) {
+  async function completeSet(set: WorkoutSet) {
+    const owner = active?.exercises.find((exercise) =>
+      exercise.sets.some((candidate) => candidate.id === set.id),
+    );
+    const bodyweight = owner ? isBodyweightExercise(owner) : false;
+    if (
+      set.reps === null ||
+      set.reps < 1 ||
+      (!bodyweight && set.weight === null)
+    ) {
       notify(
-        "Registra el peso y las repeticiones antes de completar la serie.",
+        bodyweight
+          ? "Registra las repeticiones antes de completar la serie."
+          : "Registra el peso y las repeticiones antes de completar la serie.",
       );
       return;
     }
     await startRestTimer(set.restSeconds);
   }
 
-async function requestNotificationPermission() {
+  async function requestNotificationPermission() {
     await Notifications.setNotificationChannelAsync("rest", {
       name: "Descanso de series",
       importance: AndroidImportance.MAX,
@@ -1347,7 +1414,7 @@ async function requestNotificationPermission() {
     return true;
   }
 
-async function synchronizeTrainingReminders(reminder: {
+  async function synchronizeTrainingReminders(reminder: {
     enabled?: boolean;
     days?: number[];
     time?: string;
@@ -1388,7 +1455,7 @@ async function synchronizeTrainingReminders(reminder: {
     }
   }
 
-async function saveReminders(
+  async function saveReminders(
     enabled: boolean,
     time = reminderTime,
     selectedDays?: number[],
@@ -1410,7 +1477,7 @@ async function saveReminders(
     await setSetting("reminder", JSON.stringify(reminder));
   }
 
-async function completeWorkout() {
+  async function completeWorkout() {
     if (!active) return;
     if (active.exercises.length === 0) {
       notify(
@@ -1435,7 +1502,7 @@ async function completeWorkout() {
     }, "Sesión completada y guardada.");
   }
 
-function openMeasurement(measurement?: Measurement) {
+  function openMeasurement(measurement?: Measurement) {
     setEditMeasurement(measurement || null);
     const values: Record<string, string> = {};
     MEASURE_FIELDS.forEach(({ key }) => {
@@ -1447,7 +1514,7 @@ function openMeasurement(measurement?: Measurement) {
     setModal("measure");
   }
 
-async function persistMeasurement() {
+  async function persistMeasurement() {
     if (!Object.values(measureValues).some((value) => value.trim() !== "")) {
       notify("Añade al menos una medida.");
       return;
@@ -1480,7 +1547,7 @@ async function persistMeasurement() {
     );
   }
 
-async function persistPerformance() {
+  async function persistPerformance() {
     const weight = Number(performanceWeight),
       reps = Number(performanceReps);
     if (!performanceExercise.trim() || weight <= 0 || reps < 1) {
@@ -1505,7 +1572,7 @@ async function persistPerformance() {
     }, "Marca registrada.");
   }
 
-async function exportBackup() {
+  async function exportBackup() {
     const directory = FileSystem.cacheDirectory;
     if (!directory)
       throw new Error("No se encontró una carpeta local para crear la copia.");
@@ -1522,7 +1589,7 @@ async function exportBackup() {
     });
   }
 
-async function exportEncryptedBackup(password: string) {
+  async function exportEncryptedBackup(password: string) {
     const encryptedContent = await encryptBackup(
       await exportDatabaseBackup(),
       password,
@@ -1534,7 +1601,7 @@ async function exportEncryptedBackup(password: string) {
     );
   }
 
-async function shareTextExport(
+  async function shareTextExport(
     filename: string,
     content: string,
     mimeType: string,
@@ -1556,7 +1623,7 @@ async function shareTextExport(
     });
   }
 
-async function exportSessionsCsv() {
+  async function exportSessionsCsv() {
     const allSessions = await listRecentSessions(null);
     const rows = [
       csvRow([
@@ -1648,7 +1715,7 @@ async function exportSessionsCsv() {
     await shareTextExport(filename, `\uFEFF${rows.join("\r\n")}`, "text/csv");
   }
 
-async function exportMeasurementsCsv() {
+  async function exportMeasurementsCsv() {
     const allMeasurements = await listMeasurements();
     const rows = [
       csvRow([
@@ -1691,7 +1758,7 @@ async function exportMeasurementsCsv() {
     await shareTextExport(filename, `\uFEFF${rows.join("\r\n")}`, "text/csv");
   }
 
-async function exportPdfReport() {
+  async function exportPdfReport() {
     const [reportSessions, allMeasurements] = await Promise.all([
       listRecentSessions(50),
       listMeasurements(),
@@ -1701,10 +1768,11 @@ async function exportPdfReport() {
         const exerciseList = session.exercises
           .map((exercise) => {
             const sets = exercise.sets
-              .filter((set) => set.weight !== null && set.reps !== null)
-              .map(
-                (set) =>
-                  `${displayNumber(set.weight)} ${weightUnit} × ${set.reps} reps${set.rir === null ? "" : ` · RIR ${displayNumber(set.rir)}`}`,
+              .filter((set) => set.reps !== null)
+              .map((set) =>
+                set.weight === null
+                  ? `${set.reps} reps${set.rir === null ? "" : ` · RIR ${displayNumber(set.rir)}`}`
+                  : `${displayNumber(set.weight)} ${weightUnit} × ${set.reps} reps${set.rir === null ? "" : ` · RIR ${displayNumber(set.rir)}`}`,
               )
               .join("; ");
             return `<li><strong>${escapeHtml(exercise.name)}</strong>${sets ? `: ${escapeHtml(sets)}` : ""}</li>`;
@@ -1744,7 +1812,7 @@ async function exportPdfReport() {
     });
   }
 
-async function chooseBackup(password: string) {
+  async function chooseBackup(password: string) {
     const picked = await DocumentPicker.getDocumentAsync({
       type: ["application/json", "text/json", "text/plain"],
       copyToCacheDirectory: true,
@@ -1790,7 +1858,7 @@ async function chooseBackup(password: string) {
     );
   }
 
-async function addSet(exercise: WorkoutSession["exercises"][number]) {
+  async function addSet(exercise: WorkoutSession["exercises"][number]) {
     const previousCurrentWeight = [...exercise.sets]
       .reverse()
       .find((set) => set.weight !== null)?.weight;
@@ -1799,12 +1867,10 @@ async function addSet(exercise: WorkoutSession["exercises"][number]) {
     const previousExercise = findPreviousExercise(exercise, sessions)?.exercise;
     const previousHistoricalWeight =
       previousExercise?.sets.find(
-        (set) =>
-          set.setNumber === nextSetNumber && set.weight !== null,
+        (set) => set.setNumber === nextSetNumber && set.weight !== null,
       )?.weight ??
-      previousExercise?.sets
-        .filter((set) => set.weight !== null)
-        .at(-1)?.weight;
+      previousExercise?.sets.filter((set) => set.weight !== null).at(-1)
+        ?.weight;
     const initialWeight =
       previousCurrentWeight ?? previousHistoricalWeight ?? null;
     await run(
@@ -1813,7 +1879,7 @@ async function addSet(exercise: WorkoutSession["exercises"][number]) {
     );
   }
 
-async function addFreeExercise() {
+  async function addFreeExercise() {
     if (!active || !exerciseName.trim()) return;
     const selectedLibrary = exerciseLibrary.find(
       (item) => item.id === libraryExerciseId,
@@ -1839,235 +1905,247 @@ async function addFreeExercise() {
     }, "Ejercicio añadido a la sesión.");
   }
 
-    function navigateTo(screen: Screen) {
-      switch (screen) {
-        case "Inicio": router.push("/(tabs)"); break;
-        case "Rutinas": router.push("/(tabs)/routines"); break;
-        case "Entrenar": router.push("/(tabs)/workout"); break;
-        case "Sesiones": router.push("/(tabs)/sessions"); break;
-        case "Progreso": router.push("/(tabs)/progress"); break;
-        case "Ajustes": router.push("/settings"); break;
-      }
+  function navigateTo(screen: Screen) {
+    switch (screen) {
+      case "Inicio":
+        router.push("/(tabs)");
+        break;
+      case "Rutinas":
+        router.push("/(tabs)/routines");
+        break;
+      case "Entrenar":
+        router.push("/(tabs)/workout");
+        break;
+      case "Sesiones":
+        router.push("/(tabs)/sessions");
+        break;
+      case "Progreso":
+        router.push("/(tabs)/progress");
+        break;
+      case "Ajustes":
+        router.push("/settings");
+        break;
     }
+  }
 
-    return {
-      busy,
-      setBusy,
-      error,
-      setError,
-      routines,
-      setRoutines,
-      exerciseLibrary,
-      setExerciseLibrary,
-      sessions,
-      setSessions,
-      weekSessions,
-      setWeekSessions,
-      measurements,
-      setMeasurements,
-      records,
-      setRecords,
-      personalRecords,
-      setPersonalRecords,
-      weeklyMuscleVolume,
-      setWeeklyMuscleVolume,
-      weeklySessionCounts,
-      setWeeklySessionCounts,
-      plannedWorkoutCount,
-      setPlannedWorkoutCount,
-      progressExercises,
-      setProgressExercises,
-      selectedProgressExercise,
-      setSelectedProgressExercise,
-      progressRange,
-      setProgressRange,
-      progressRangeStartInput,
-      setProgressRangeStartInput,
-      progressRangeEndInput,
-      setProgressRangeEndInput,
-      progressMetric,
-      setProgressMetric,
-      exerciseProgress,
-      setExerciseProgress,
-      progressLoading,
-      setProgressLoading,
-      progressError,
-      setProgressError,
-      active,
-      setActive,
-      settings,
-      setSettings,
-      presentationMode,
-      togglePresentationMode,
-      profileName,
-      setProfileName,
-      profileTrainingDays,
-      setProfileTrainingDays,
-      showOnboarding,
-      setShowOnboarding,
-      onboardingName,
-      setOnboardingName,
-      onboardingWeight,
-      setOnboardingWeight,
-      onboardingSystem,
-      setOnboardingSystem,
-      onboardingDays,
-      setOnboardingDays,
-      onboardingSaving,
-      setOnboardingSaving,
-      modal,
-      setModal,
-      routineSaving,
-      editingRoutineId,
-      setEditingRoutineId,
-      editingExerciseId,
-      setEditingExerciseId,
-      libraryExerciseId,
-      setLibraryExerciseId,
-      libraryRoutineId,
-      setLibraryRoutineId,
-      libraryUseForSession,
-      setLibraryUseForSession,
-      librarySearch,
-      setLibrarySearch,
-      libraryMuscleFilter,
-      setLibraryMuscleFilter,
-      libraryFormOpen,
-      setLibraryFormOpen,
-      libraryEditingId,
-      setLibraryEditingId,
-      libraryName,
-      setLibraryName,
-      libraryMuscleGroup,
-      setLibraryMuscleGroup,
-      libraryEquipment,
-      setLibraryEquipment,
-      libraryInstructions,
-      setLibraryInstructions,
-      groupRoutineId,
-      setGroupRoutineId,
-      groupSelectedIds,
-      setGroupSelectedIds,
-      groupType,
-      setGroupType,
-      editMeasurement,
-      setEditMeasurement,
-      selectedDays,
-      setSelectedDays,
-      routineName,
-      setRoutineName,
-      routineNotes,
-      setRoutineNotes,
-      exerciseName,
-      setExerciseName,
-      targetSets,
-      setTargetSets,
-      minReps,
-      setMinReps,
-      maxReps,
-      setMaxReps,
-      targetRir,
-      setTargetRir,
-      targetWeight,
-      setTargetWeight,
-      restSeconds,
-      setRestSeconds,
-      measureValues,
-      setMeasureValues,
-      performanceWeight,
-      setPerformanceWeight,
-      performanceReps,
-      setPerformanceReps,
-      performanceExercise,
-      setPerformanceExercise,
-      conclusion,
-      setConclusion,
-      energyRating,
-      setEnergyRating,
-      sleepHoursInput,
-      setSleepHoursInput,
-      waterMlInput,
-      setWaterMlInput,
-      discomfortInput,
-      setDiscomfortInput,
-      supplementsInput,
-      setSupplementsInput,
-      sessionContextExpanded,
-      setSessionContextExpanded,
-      sessionContextError,
-      setSessionContextError,
-      secondsRemaining,
-      setElapsedMinuteTick,
-      undoSetSnapshot,
-      setUndoSetSnapshot,
-      toast,
-      setToast,
-      reminderEnabled,
-      setReminderEnabled,
-      reminderTime,
-      setReminderTime,
-      headerDefaults,
-      setHeaderDefaults,
-      toastTimer,
-      weightUnit,
-      lengthUnit,
-      progressDateBounds,
-      getWeekStart,
-      todayRoutine,
-      lastMeasure,
-      notify,
-      notifyUndo,
-      refresh,
-      readSessionContext,
-      run,
-      removeRoutine,
-      removeSession,
-      removeSessionExercise,
-      saveRoutineOrder,
-      persistSetting,
-      saveSessionNotes,
-      completeOnboarding,
-      saveProfile,
-      openRoutine,
-      openExercise,
-      changeExerciseName,
-      openExerciseLibrary,
-      closeExerciseLibrary,
-      openLibraryForm,
-      selectLibraryEntry,
-      persistLibraryEntry,
-      persistRoutine,
-      persistExercise,
-      openExerciseGrouping,
-      persistExerciseGrouping,
-      clearExerciseGrouping,
-      duplicateRoutine,
-      startWorkout,
-      saveSet,
-      removeSetWithUndo,
-      undoSetRemoval,
-      copyPreviousSet,
-      completeSet,
-      extendRestTimer,
-      cancelRestTimer,
-      requestNotificationPermission,
-      synchronizeTrainingReminders,
-      saveReminders,
-      completeWorkout,
-      openMeasurement,
-      persistMeasurement,
-      persistPerformance,
-      exportBackup,
-      exportEncryptedBackup,
-      shareTextExport,
-      exportSessionsCsv,
-      exportMeasurementsCsv,
-      exportPdfReport,
-      chooseBackup,
-      addSet,
-      addFreeExercise,
-      navigateTo,
-    };
+  return {
+    busy,
+    setBusy,
+    error,
+    setError,
+    routines,
+    setRoutines,
+    exerciseLibrary,
+    setExerciseLibrary,
+    sessions,
+    setSessions,
+    weekSessions,
+    setWeekSessions,
+    measurements,
+    setMeasurements,
+    records,
+    setRecords,
+    personalRecords,
+    setPersonalRecords,
+    weeklyMuscleVolume,
+    setWeeklyMuscleVolume,
+    weeklySessionCounts,
+    setWeeklySessionCounts,
+    plannedWorkoutCount,
+    setPlannedWorkoutCount,
+    progressExercises,
+    setProgressExercises,
+    selectedProgressExercise,
+    setSelectedProgressExercise,
+    progressRange,
+    setProgressRange,
+    progressRangeStartInput,
+    setProgressRangeStartInput,
+    progressRangeEndInput,
+    setProgressRangeEndInput,
+    progressMetric,
+    setProgressMetric,
+    exerciseProgress,
+    setExerciseProgress,
+    progressLoading,
+    setProgressLoading,
+    progressError,
+    setProgressError,
+    active,
+    setActive,
+    settings,
+    setSettings,
+    presentationMode,
+    togglePresentationMode,
+    profileName,
+    setProfileName,
+    profileTrainingDays,
+    setProfileTrainingDays,
+    showOnboarding,
+    setShowOnboarding,
+    onboardingName,
+    setOnboardingName,
+    onboardingWeight,
+    setOnboardingWeight,
+    onboardingSystem,
+    setOnboardingSystem,
+    onboardingDays,
+    setOnboardingDays,
+    onboardingSaving,
+    setOnboardingSaving,
+    modal,
+    setModal,
+    routineSaving,
+    editingRoutineId,
+    setEditingRoutineId,
+    editingExerciseId,
+    setEditingExerciseId,
+    libraryExerciseId,
+    setLibraryExerciseId,
+    libraryRoutineId,
+    setLibraryRoutineId,
+    libraryUseForSession,
+    setLibraryUseForSession,
+    librarySearch,
+    setLibrarySearch,
+    libraryMuscleFilter,
+    setLibraryMuscleFilter,
+    libraryFormOpen,
+    setLibraryFormOpen,
+    libraryEditingId,
+    setLibraryEditingId,
+    libraryName,
+    setLibraryName,
+    libraryMuscleGroup,
+    setLibraryMuscleGroup,
+    libraryEquipment,
+    setLibraryEquipment,
+    libraryInstructions,
+    setLibraryInstructions,
+    groupRoutineId,
+    setGroupRoutineId,
+    groupSelectedIds,
+    setGroupSelectedIds,
+    groupType,
+    setGroupType,
+    editMeasurement,
+    setEditMeasurement,
+    selectedDays,
+    setSelectedDays,
+    routineName,
+    setRoutineName,
+    routineNotes,
+    setRoutineNotes,
+    exerciseName,
+    setExerciseName,
+    targetSets,
+    setTargetSets,
+    minReps,
+    setMinReps,
+    maxReps,
+    setMaxReps,
+    targetRir,
+    setTargetRir,
+    targetWeight,
+    setTargetWeight,
+    restSeconds,
+    setRestSeconds,
+    measureValues,
+    setMeasureValues,
+    performanceWeight,
+    setPerformanceWeight,
+    performanceReps,
+    setPerformanceReps,
+    performanceExercise,
+    setPerformanceExercise,
+    conclusion,
+    setConclusion,
+    energyRating,
+    setEnergyRating,
+    sleepHoursInput,
+    setSleepHoursInput,
+    waterMlInput,
+    setWaterMlInput,
+    discomfortInput,
+    setDiscomfortInput,
+    supplementsInput,
+    setSupplementsInput,
+    sessionContextExpanded,
+    setSessionContextExpanded,
+    sessionContextError,
+    setSessionContextError,
+    secondsRemaining,
+    setElapsedMinuteTick,
+    undoSetSnapshot,
+    setUndoSetSnapshot,
+    toast,
+    setToast,
+    reminderEnabled,
+    setReminderEnabled,
+    reminderTime,
+    setReminderTime,
+    headerDefaults,
+    setHeaderDefaults,
+    toastTimer,
+    weightUnit,
+    lengthUnit,
+    progressDateBounds,
+    getWeekStart,
+    todayRoutine,
+    lastMeasure,
+    notify,
+    notifyUndo,
+    refresh,
+    readSessionContext,
+    run,
+    removeRoutine,
+    removeSession,
+    removeSessionExercise,
+    saveRoutineOrder,
+    persistSetting,
+    saveSessionNotes,
+    completeOnboarding,
+    saveProfile,
+    openRoutine,
+    openExercise,
+    changeExerciseName,
+    openExerciseLibrary,
+    closeExerciseLibrary,
+    openLibraryForm,
+    selectLibraryEntry,
+    persistLibraryEntry,
+    persistRoutine,
+    persistExercise,
+    openExerciseGrouping,
+    persistExerciseGrouping,
+    clearExerciseGrouping,
+    duplicateRoutine,
+    startWorkout,
+    saveSet,
+    removeSetWithUndo,
+    undoSetRemoval,
+    copyPreviousSet,
+    completeSet,
+    extendRestTimer,
+    cancelRestTimer,
+    requestNotificationPermission,
+    synchronizeTrainingReminders,
+    saveReminders,
+    completeWorkout,
+    openMeasurement,
+    persistMeasurement,
+    persistPerformance,
+    exportBackup,
+    exportEncryptedBackup,
+    shareTextExport,
+    exportSessionsCsv,
+    exportMeasurementsCsv,
+    exportPdfReport,
+    chooseBackup,
+    addSet,
+    addFreeExercise,
+    navigateTo,
+  };
 }
 
 export type WorkoutContextValue = ReturnType<typeof useWorkoutController>;
@@ -2075,5 +2153,7 @@ export const WorkoutContext = createContext<WorkoutContextValue | null>(null);
 
 export function WorkoutProvider({ children }: { children: ReactNode }) {
   const value = useWorkoutController();
-  return <WorkoutContext.Provider value={value}>{children}</WorkoutContext.Provider>;
+  return (
+    <WorkoutContext.Provider value={value}>{children}</WorkoutContext.Provider>
+  );
 }
