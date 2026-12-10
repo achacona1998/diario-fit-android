@@ -29,21 +29,21 @@ El soporte de "peso corporal" estaba a medio implementar:
 Se robusteció `isBodyweightExercise` en `src/utils/workout.ts`:
 
 - Solo marca como peso corporal si el texto (equipo + nombre) contiene `peso corporal`, `peso propio` o `bodyweight`.
-- Evita falsos positivos como **"Elevación de talones"** (equipo *"Máquina o peso corporal"*), que **sí** admite carga externa, descartándolo al detectar términos como `barra`, `mancuerna`, `máquina`, `polea`, `rack`, `disco`, `kettlebell`, `banda`, `elástic`.
+- Evita falsos positivos como **"Elevación de talones"** (equipo _"Máquina o peso corporal"_), que **sí** admite carga externa, descartándolo al detectar términos como `barra`, `mancuerna`, `máquina`, `polea`, `rack`, `disco`, `kettlebell`, `banda`, `elástic`.
 
 ### 2.3 Cambios por archivo
 
-| Archivo | Cambio |
-| --- | --- |
-| `src/context/WorkoutContext.tsx` | `completeSet` ahora solo exige reps cuando el ejercicio es de peso corporal; mensaje diferenciado. Import de `isBodyweightExercise`. |
-| `src/components/WorkoutParts.tsx` | `SetLine` usa realmente `bodyweight`: fuerza `weight: null` y oculta el campo de peso. `SessionCard` muestra reps cuando no hay peso. |
-| `src/app/(tabs)/workout.tsx` | Filtra "última vez" según peso corporal y formatea la fila sin peso; pasa `bodyweight` a `SetLine`. |
-| `src/app/(tabs)/sessions.tsx` | El detalle de sesión muestra series sin peso como `N reps · RIR`. |
-| `src/database.ts` | `ExerciseProgressPoint.volume` → `number \| null`. `listExerciseProgress`, `listPersonalRecords`, `listWeeklyMuscleVolume` dejan de exigir peso. `finishSession` detecta PRs por reps en ejercicios de peso corporal (guardados con `weight = 0`, `type = 'reps'`). |
-| `src/utils/workout.ts` | `buildProgressionSuggestion` contempla series sin peso y evita el texto "— kg" (usa "la misma carga (peso corporal)"). El resumen semanal describe el récord de peso corporal como `N reps (peso corporal)`. |
-| `src/app/(tabs)/progress.tsx` | El listado de récords muestra `N reps` cuando el peso es 0. |
-| `src/app/(tabs)/index.tsx` | El bloque de "último récord" del inicio muestra `N reps` cuando el peso es 0. |
-| `src/context/WorkoutContext.tsx` | El informe PDF incluye series sin peso como `N reps` (antes las omitía). |
+| Archivo                           | Cambio                                                                                                                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/context/WorkoutContext.tsx`  | `completeSet` ahora solo exige reps cuando el ejercicio es de peso corporal; mensaje diferenciado. Import de `isBodyweightExercise`.                                                                                                                                |
+| `src/components/WorkoutParts.tsx` | `SetLine` usa realmente `bodyweight`: fuerza `weight: null` y oculta el campo de peso. `SessionCard` muestra reps cuando no hay peso.                                                                                                                               |
+| `src/app/(tabs)/workout.tsx`      | Filtra "última vez" según peso corporal y formatea la fila sin peso; pasa `bodyweight` a `SetLine`.                                                                                                                                                                 |
+| `src/app/(tabs)/sessions.tsx`     | El detalle de sesión muestra series sin peso como `N reps · RIR`.                                                                                                                                                                                                   |
+| `src/database.ts`                 | `ExerciseProgressPoint.volume` → `number \| null`. `listExerciseProgress`, `listPersonalRecords`, `listWeeklyMuscleVolume` dejan de exigir peso. `finishSession` detecta PRs por reps en ejercicios de peso corporal (guardados con `weight = 0`, `type = 'reps'`). |
+| `src/utils/workout.ts`            | `buildProgressionSuggestion` contempla series sin peso y evita el texto "— kg" (usa "la misma carga (peso corporal)"). El resumen semanal describe el récord de peso corporal como `N reps (peso corporal)`.                                                        |
+| `src/app/(tabs)/progress.tsx`     | El listado de récords muestra `N reps` cuando el peso es 0.                                                                                                                                                                                                         |
+| `src/app/(tabs)/index.tsx`        | El bloque de "último récord" del inicio muestra `N reps` cuando el peso es 0.                                                                                                                                                                                       |
+| `src/context/WorkoutContext.tsx`  | El informe PDF incluye series sin peso como `N reps` (antes las omitía).                                                                                                                                                                                            |
 
 ### 2.4 Decisiones de diseño (sin migración de esquema)
 
@@ -56,24 +56,20 @@ Se robusteció `isBodyweightExercise` en `src/utils/workout.ts`:
 
 ### 3.1 Severidad alta
 
-1. **Detección heurística incompleta de peso corporal.** `isBodyweightExercise` depende de que el equipo/nombre contenga literalmente "peso corporal / peso propio / bodyweight". Ejercicios que son intrínsecamente de peso corporal quedan fuera:
-   - **"Dominadas"** → equipo *"Barra de dominadas"* → se trata como ejercicio con peso y exige registrar carga.
-   - **"Fondos"**, **"Flexiones"**, **"Abdominales"**, **"Dominadas australianas"**, etc. (variantes no listadas o creadas por el usuario).
-   - *Impacto*: riesgo de fricción al guardar y de datos inconsistentes.
+1. ~~**Detección heurística incompleta de peso corporal.**~~ **RESUELTO (Fase A).** `isBodyweightExercise` ahora reconoce ejercicios intrínsecos por nombre (dominadas, fondos, flexiones, planchas, abdominales, remo invertido, etc.) además del equipo declarado, descartando variantes con máquina/lastre/asistencia. Ejemplos corregidos: **"Dominadas"** (equipo _"Barra de dominadas"_) y **"Fondos"**.
+   - _Nota_: seguía sin requerir migración de esquema; si se desea una precisión del 100 % (sin heurística), en el futuro convendría un campo explícito `isBodyweight` en la biblioteca (requeriría subir `CURRENT_SCHEMA`).
 
 2. **Ejercicios isométricos sin campo de tiempo.** La "Plancha" (isométrica) usa `reps` como proxy de la duración. No existe un campo de `segundos`/`tiempo`, lo que hace ambiguo el progreso isométrico (no se puede distinguir "30 reps" de "30 segundos").
-   - *Impacto*: métricas de progreso de ejercicios isométricos poco fiables.
+   - _Impacto_: métricas de progreso de ejercicios isométricos poco fiables.
 
 ### 3.2 Severidad media
 
-3. **Modal de ejercicio siempre pide "Peso sugerido (opc.)".** En `src/components/WorkoutModal.tsx` (línea ~149) el campo se muestra para **todos** los ejercicios, incluidos los de peso corporal, con el mismo texto genérico.
-   - *Impacto*: inconsistencia con el flujo de entrenamiento (donde ya se oculta). Debería ocultarse o renombrarse cuando el ejercicio es de peso corporal.
+3. ~~**Modal de ejercicio siempre pide "Peso sugerido (opc.)".**~~ **RESUELTO (Fase A).** En `src/components/WorkoutModal.tsx` el campo ahora se oculta cuando el ejercicio es de peso corporal (detectado por nombre + equipo de biblioteca).
 
-4. **Placeholder de nombre en el home.** En `src/app/(tabs)/index.tsx` (línea 98): `Hola, ${profileName || "Ariel"}`.
-   - *Impacto*: si el usuario no definió nombre, se muestra un nombre concreto ("Ariel") que no le pertenece. Debería usar un saludo neutro.
+4. ~~**Placeholder de nombre en el home.**~~ **RESUELTO (Fase A).** `src/app/(tabs)/index.tsx` ahora muestra `Hola.` cuando no hay nombre y `Hola, {nombre}.` en caso contrario (se eliminó el "Ariel" por defecto).
 
 5. **Warning de linter preexistente** en `src/context/WorkoutContext.tsx` (línea 506): `React Hook useEffect has a missing dependency: 'refresh'`.
-   - *Impacto*: riesgo de stale closures; no introducido por esta corrección (verificado con `git stash`).
+   - _Impacto_: riesgo de stale closures; no introducido por esta corrección (verificado con `git stash`).
 
 ### 3.3 Severidad baja / observaciones
 
@@ -85,11 +81,11 @@ Se robusteció `isBodyweightExercise` en `src/utils/workout.ts`:
 
 ## 4. Mejoras y funcionalidades propuestas
 
-### Fase A — Consistencia de peso corporal (rápida)
+### Fase A — Consistencia de peso corporal (rápida) — IMPLEMENTADA
 
-- **A1.** Ampliar `isBodyweightExercise` con una lista curada de patrones de peso corporal (dominadas, fondos, flexiones, abdominales, planchas, remo invertido) y un campo explícito en la biblioteca (`isBodyweight: boolean`) para eliminar toda heurística en el futuro.
-- **A2.** Ocultar el campo "Peso sugerido" en `WorkoutModal` cuando el ejercicio es de peso corporal.
-- **A3.** Sustituir el placeholder `"Ariel"` por un saludo neutro.
+- **A1.** ✅ `isBodyweightExercise` ampliado con patrones de peso corporal por nombre y equipo (dominadas, fondos, flexiones, planchas, abdominales, remo invertido…) y exclusiones de resistencia/asistencia. _(Sin migración de esquema; el campo explícito `isBodyweight` en biblioteca queda como mejora futura.)_
+- **A2.** ✅ `WorkoutModal` oculta el campo "Peso sugerido" cuando el ejercicio es de peso corporal.
+- **A3.** ✅ Saludo neutro en el home (`Hola.` / `Hola, {nombre}.`).
 
 ### Fase B — Ejercicios isométricos y por tiempo
 
