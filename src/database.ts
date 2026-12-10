@@ -114,6 +114,8 @@ export type ExerciseProgressPoint = {
   bestWeight: number | null;
   bestReps: number | null;
   volume: number | null;
+  // Mejor 1RM estimado (Epley: peso × (1 + reps/30)) de la sesión.
+  best1rm: number | null;
 };
 
 export type PersonalRecord = {
@@ -1607,7 +1609,9 @@ export async function listExerciseProgress(
   return db.getAllAsync<ExerciseProgressPoint>(
     `SELECT s.id AS sessionId, s.session_number AS sessionNumber, s.date,
             MAX(ws.weight) AS bestWeight, MAX(ws.reps) AS bestReps,
-            SUM(CASE WHEN ws.weight IS NOT NULL THEN ws.weight * ws.reps END) AS volume
+            SUM(CASE WHEN ws.weight IS NOT NULL THEN ws.weight * ws.reps END) AS volume,
+            MAX(CASE WHEN ws.weight IS NOT NULL AND ws.weight > 0 AND ws.reps > 0
+                     THEN ws.weight * (1 + ws.reps / 30.0) END) AS best1rm
      FROM sessions s
      JOIN session_exercises se ON se.session_id = s.id
      JOIN workout_sets ws ON ws.session_exercise_id = se.id

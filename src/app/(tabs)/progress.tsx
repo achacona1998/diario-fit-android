@@ -1,9 +1,15 @@
 import { Card, SectionTitle, Field } from "../../components/ui";
 import { useThemeStyles } from "../../hooks/useTheme";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import type { ExerciseProgressPoint, Measurement } from "../../database";
+import Svg, { Circle, Line } from "react-native-svg";
+import type {
+  ExerciseProgressPoint,
+  Measurement,
+  WorkoutExercise,
+} from "../../database";
 import {
   MEASURE_FIELDS,
+  buildStagnationHint,
   formatDate,
   localDateString,
   displayNumber,
@@ -22,9 +28,11 @@ export default function ProgressScreen() {
     measurements,
     records,
     personalRecords,
+    sessions,
     weeklyMuscleVolume,
     weeklySessionCounts,
     plannedWorkoutCount,
+    exerciseLibrary,
     progressExercises,
     selectedProgressExercise,
     setSelectedProgressExercise,
@@ -48,11 +56,24 @@ export default function ProgressScreen() {
     getWeekStart,
     presentationMode,
   } = useWorkout();
-  const { styles } = useThemeStyles();
+  const { COLORS, styles } = useThemeStyles();
   const selectProgressExercise = (name: string) => {
     setSelectedProgressExercise(name);
-    // Los ejercicios de peso corporal no tienen carga: por defecto mostramos reps.
-    if (progressMetric === "weight" && isBodyweightExercise({ name })) {
+    const entry = exerciseLibrary.find(
+      (item) =>
+        item.name.toLocaleLowerCase("es") === name.toLocaleLowerCase("es"),
+    );
+    const bodyweight = isBodyweightExercise({
+      name,
+      equipment: entry?.equipment,
+      isBodyweight: entry?.isBodyweight,
+    });
+    const timed = isTimedExercise({ name });
+    // Los ejercicios de peso corporal o por tiempo no tienen carga: sin peso/1RM.
+    if (
+      (progressMetric === "weight" || progressMetric === "1rm") &&
+      (bodyweight || timed)
+    ) {
       setProgressMetric("reps");
     }
   };
@@ -102,12 +123,30 @@ export default function ProgressScreen() {
       0,
     );
     const timedExercise = isTimedExercise({ name: selectedProgressExercise });
+    const selectedLibraryEntry = exerciseLibrary.find(
+      (entry) =>
+        entry.name.toLocaleLowerCase("es") ===
+        selectedProgressExercise.toLocaleLowerCase("es"),
+    );
+    const bodyweightExercise = isBodyweightExercise({
+      name: selectedProgressExercise,
+      equipment: selectedLibraryEntry?.equipment,
+      isBodyweight: selectedLibraryEntry?.isBodyweight,
+    });
+    const showsLoadMetrics = !bodyweightExercise && !timedExercise;
     const metricOptions: {
       key: ProgressMetric;
       label: string;
       unit: string;
     }[] = [
       { key: "weight", label: "Peso", unit: weightUnit },
+      ...(showsLoadMetrics
+        ? ([{ key: "1rm", label: "1RM est.", unit: weightUnit }] as {
+            key: ProgressMetric;
+            label: string;
+            unit: string;
+          }[])
+        : []),
       {
         key: "reps",
         label: timedExercise ? "Tiempo" : "Repeticiones",
@@ -121,9 +160,11 @@ export default function ProgressScreen() {
     const progressValue = (point: ExerciseProgressPoint): number | null =>
       progressMetric === "weight"
         ? point.bestWeight
-        : progressMetric === "reps"
-          ? point.bestReps
-          : point.volume;
+        : progressMetric === "1rm"
+          ? point.best1rm
+          : progressMetric === "reps"
+            ? point.bestReps
+            : point.volume;
     const chartPoints = exerciseProgress
       .map((point) => ({ point, value: progressValue(point) }))
       .filter(
@@ -139,6 +180,97 @@ export default function ProgressScreen() {
       latestPoint && previousPoint
         ? latestPoint.value - previousPoint.value
         : null;
+    // Geometría del gráfico: columnas de 62 px con 5 px de separación y 3 px de
+    // margen. La capa SVG de tendencia comparte estas coordenadas.
+    const chartWidth = Math.max(chartPoints.length * 67, 250);
+    const chartPlotHeight = 76;
+    const columnCenterX = (index: number) => 3 + index * 67 + 62 / 2;
+    const valueToBarHeight = (value: number) =>
+      maxValue === minValue
+        ? 38
+        : 17 + ((value - minValue) / (maxValue - minValue)) * 55;
+    const valueToY = (value: number) =>
+      Math.max(
+        0,
+        Math.min(chartPlotHeight, chartPlotHeight - valueToBarHeight(value)),
+      );
+    // Línea de tendencia por regresión lineal (mínimos cuadrados) sobre las sesiones.
+    const trend = (() => {
+      if (chartPoints.length < 2) return null;
+      const count = chartPoints.length;
+      const meanX = (count - 1) / 2;
+      const meanY = values.reduce((sum, value) => sum + value, 0) / count;
+      let numerator = 0;
+      let denominator = 0;
+      chartPoints.forEach((item, index) => {
+        numerator += (index - meanX) * (item.value - meanY);
+        denominator += (index - meanX) ** 2;
+      });
+      if (denominator === 0) return null;
+      const slope = numerator / denominator;
+      const intercept = meanY - slope * meanX;
+      return {
+        slope,
+        startY: valueToY(intercept),
+        endY: valueToY(slope * (count - 1) + intercept),
+      };
+    })();
+    // Señales de estancamiento: reutiliza la heurística de sobrecarga sobre el
+    // último registro de cada ejercicio para sugerir una descarga (deload).
+    const stagnationSignals = (() => {
+      const completed = sessions
+        .filter((session) => session.status === "completed")
+        .sort((left, right) => right.date.localeCompare(left.date));
+      if (completed.length < 3) return [] as { name: string; hint: string }[];
+      const seen = new Map<string, WorkoutExercise>();
+      completed.forEach((session) => {
+        session.exercises.forEach((exercise) => {
+          const key =
+            exercise.libraryExerciseId ??
+            exercise.name.trim().toLocaleLowerCase("es");
+          if (!seen.has(key)) seen.set(key, exercise);
+        });
+      });
+      const signals: { name: string; hint: string }[] = [];
+      seen.forEach((exercise) => {
+        const hint = buildStagnationHint({
+          exercise,
+          sessions: completed,
+          weightUnit,
+        });
+        if (hint) signals.push({ name: exercise.name, hint });
+      });
+      return signals;
+    })();
+    // Heatmap de constancia: 12 semanas (7 días por columna) con sesiones
+    // completadas por día.
+    const heatmapWeeks = 12;
+    const heatmap = (() => {
+      const countByDate = new Map<string, number>();
+      sessions
+        .filter((session) => session.status === "completed")
+        .forEach((session) => {
+          const key = session.date.slice(0, 10);
+          countByDate.set(key, (countByDate.get(key) ?? 0) + 1);
+        });
+      const base = new Date(`${currentWeekStart}T12:00:00`);
+      const weeks = Array.from({ length: heatmapWeeks }, (_, weekIndex) => {
+        const weekStart = new Date(base);
+        weekStart.setDate(base.getDate() - (heatmapWeeks - 1 - weekIndex) * 7);
+        const days = Array.from({ length: 7 }, (_, dayIndex) => {
+          const date = new Date(weekStart);
+          date.setDate(weekStart.getDate() + dayIndex);
+          const key = localDateString(date);
+          return { date: key, count: countByDate.get(key) ?? 0 };
+        });
+        return { key: localDateString(weekStart), days };
+      });
+      const trainedDays = weeks.reduce(
+        (sum, week) => sum + week.days.filter((day) => day.count > 0).length,
+        0,
+      );
+      return { weeks, trainedDays };
+    })();
     return (
       <>
         {renderHeader(
@@ -345,47 +477,74 @@ export default function ProgressScreen() {
                     ) : null}
                   </View>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <View
-                      style={[
-                        styles.progressChart,
-                        { width: Math.max(chartPoints.length * 67, 250) },
-                      ]}>
-                      {chartPoints.map(({ point, value }) => {
-                        const height =
-                          maxValue === minValue
-                            ? 38
-                            : 17 +
-                              ((value - minValue) / (maxValue - minValue)) * 55;
-                        const isLatest =
-                          point.sessionId === latestPoint.point.sessionId;
-                        return (
+                    <View style={[styles.progressChart, { width: chartWidth }]}>
+                      <View style={styles.progressChartValuesRow}>
+                        {chartPoints.map(({ point, value }) => (
+                          <Text
+                            key={point.sessionId}
+                            style={styles.progressChartValue}>
+                            {displayNumber(
+                              value,
+                              progressMetric === "reps" ? 0 : 1,
+                            )}
+                          </Text>
+                        ))}
+                      </View>
+                      <View style={styles.progressChartPlot}>
+                        {chartPoints.map(({ point, value }) => (
                           <View
                             key={point.sessionId}
                             style={styles.progressChartColumn}>
-                            <Text style={styles.progressChartValue}>
-                              {displayNumber(
-                                value,
-                                progressMetric === "reps" ? 0 : 1,
-                              )}
-                            </Text>
-                            <View style={styles.progressChartTrack}>
-                              <View
-                                style={[
-                                  styles.progressChartBar,
-                                  { height },
-                                  isLatest && styles.progressChartBarCurrent,
-                                ]}
-                              />
-                            </View>
-                            <Text style={styles.progressChartDate}>
-                              {formatDate(point.date, {
-                                day: "numeric",
-                                month: "short",
-                              })}
-                            </Text>
+                            <View
+                              style={[
+                                styles.progressChartBar,
+                                { height: valueToBarHeight(value) },
+                                point.sessionId ===
+                                  latestPoint.point.sessionId &&
+                                  styles.progressChartBarCurrent,
+                              ]}
+                            />
                           </View>
-                        );
-                      })}
+                        ))}
+                        <Svg
+                          pointerEvents="none"
+                          style={styles.progressChartTrend}
+                          width={chartWidth}
+                          height={chartPlotHeight}>
+                          {trend ? (
+                            <Line
+                              x1={columnCenterX(0)}
+                              y1={trend.startY}
+                              x2={columnCenterX(chartPoints.length - 1)}
+                              y2={trend.endY}
+                              stroke={COLORS.green}
+                              strokeWidth={2}
+                              strokeDasharray="5 4"
+                            />
+                          ) : null}
+                          {chartPoints.map(({ point, value }, index) => (
+                            <Circle
+                              key={point.sessionId}
+                              cx={columnCenterX(index)}
+                              cy={valueToY(value)}
+                              r={2.5}
+                              fill={COLORS.green}
+                            />
+                          ))}
+                        </Svg>
+                      </View>
+                      <View style={styles.progressChartDatesRow}>
+                        {chartPoints.map(({ point }) => (
+                          <Text
+                            key={point.sessionId}
+                            style={styles.progressChartDate}>
+                            {formatDate(point.date, {
+                              day: "numeric",
+                              month: "short",
+                            })}
+                          </Text>
+                        ))}
+                      </View>
                     </View>
                   </ScrollView>
                   <Text style={styles.chartCaption}>
@@ -395,6 +554,16 @@ export default function ProgressScreen() {
                       : "sesiones registradas"}{" "}
                     · {metric.label.toLocaleLowerCase("es")} · {metric.unit}
                   </Text>
+                  {trend ? (
+                    <Text style={styles.chartCaption}>
+                      Tendencia: {trend.slope > 0 ? "+" : ""}
+                      {displayNumber(
+                        trend.slope,
+                        progressMetric === "reps" ? 1 : 2,
+                      )}{" "}
+                      {metric.unit} por sesión
+                    </Text>
+                  ) : null}
                 </>
               ) : null}
               {!progressLoading && !progressError && !chartPoints.length ? (
@@ -465,6 +634,71 @@ export default function ProgressScreen() {
               </View>
             );
           })}
+        </Card>
+        <Card>
+          <Text style={styles.sectionTitle}>
+            Constancia · últimas {heatmapWeeks} semanas
+          </Text>
+          <Text style={styles.metaText}>
+            {heatmap.trainedDays}{" "}
+            {heatmap.trainedDays === 1
+              ? "día con entrenamiento registrado"
+              : "días con entrenamiento registrado"}
+            . Cada columna es una semana; cada fila, un día.
+          </Text>
+          <View style={styles.heatmapGrid}>
+            {heatmap.weeks.map((week) => (
+              <View key={week.key} style={styles.heatmapColumn}>
+                {week.days.map((day) => (
+                  <View
+                    key={day.date}
+                    style={[
+                      styles.heatmapCell,
+                      day.count === 1 && styles.heatmapCellLow,
+                      day.count === 2 && styles.heatmapCellMid,
+                      day.count >= 3 && styles.heatmapCellHigh,
+                    ]}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+          <View style={styles.heatmapLegend}>
+            <Text style={styles.chartCaption}>Menos</Text>
+            <View style={styles.heatmapCell} />
+            <View style={[styles.heatmapCell, styles.heatmapCellLow]} />
+            <View style={[styles.heatmapCell, styles.heatmapCellMid]} />
+            <View style={[styles.heatmapCell, styles.heatmapCellHigh]} />
+            <Text style={styles.chartCaption}>Más</Text>
+          </View>
+        </Card>
+        <Card>
+          <Text style={styles.sectionTitle}>Señales de estancamiento</Text>
+          {stagnationSignals.length ? (
+            <>
+              <Text
+                style={
+                  stagnationSignals.length >= 3
+                    ? styles.stagnationText
+                    : styles.metaText
+                }>
+                {stagnationSignals.length >= 3
+                  ? `Detectamos ${stagnationSignals.length} ejercicios sin superar tu mejor marca. Considera una semana de descarga (deload): reduce el volumen o la carga cerca del 40% y vuelve a progresar.`
+                  : `${stagnationSignals.length} ejercicio${stagnationSignals.length === 1 ? "" : "s"} sin superar tu mejor marca en las últimas sesiones.`}
+              </Text>
+              {stagnationSignals.map((signal) => (
+                <View key={signal.name} style={styles.stagnationRow}>
+                  <Text style={styles.exerciseName}>{signal.name}</Text>
+                  <Text style={styles.metaText}>{signal.hint}</Text>
+                </View>
+              ))}
+            </>
+          ) : (
+            <Text style={styles.bodyText}>
+              Tus mejores marcas siguen subiendo. Sin señales de estancamiento
+              por ahora.
+            </Text>
+          )}
         </Card>
         <Card>
           <Text style={styles.sectionTitle}>Tendencia del peso corporal</Text>

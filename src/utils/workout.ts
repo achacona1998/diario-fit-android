@@ -28,7 +28,7 @@ export type ModalKind =
 
 export type ProgressRange = "week" | "month" | "custom" | "all";
 
-export type ProgressMetric = "weight" | "reps" | "volume";
+export type ProgressMetric = "weight" | "reps" | "volume" | "1rm";
 
 export type WeeklyCoachInsight = {
   id: string;
