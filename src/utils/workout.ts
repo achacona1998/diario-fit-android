@@ -3,6 +3,7 @@ import type {
   Measurement,
   PerformanceRecord,
   Routine,
+  SetType,
   WorkoutExercise,
   WorkoutSession,
   WorkoutSet,
@@ -29,6 +30,12 @@ export type ModalKind =
 export type ProgressRange = "week" | "month" | "custom" | "all";
 
 export type ProgressMetric = "weight" | "reps" | "volume" | "1rm";
+
+export const SET_TYPE_LABELS: Record<SetType, string> = {
+  normal: "Normal",
+  warmup: "Calentamiento",
+  dropset: "Drop set",
+};
 
 export type WeeklyCoachInsight = {
   id: string;
@@ -338,7 +345,10 @@ export function parseOptionalDecimal(value: string): number | null {
 
 export function bestSet(sets: WorkoutSet[]): WorkoutSet | null {
   return sets
-    .filter((set) => set.weight !== null && set.reps !== null)
+    .filter(
+      (set) =>
+        set.type !== "warmup" && set.weight !== null && set.reps !== null,
+    )
     .reduce<WorkoutSet | null>((best, set) => {
       if (
         !best ||

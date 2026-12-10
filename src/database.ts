@@ -36,6 +36,8 @@ export type Routine = {
   exercises: ExerciseTemplate[];
 };
 
+export type SetType = "normal" | "warmup" | "dropset";
+
 export type WorkoutSet = {
   id: string;
   setNumber: number;
@@ -43,6 +45,9 @@ export type WorkoutSet = {
   reps: number | null;
   rir: number | null;
   restSeconds: number;
+  // Tipo de serie: normal, calentamiento (no cuenta para volumen ni récords)
+  // o drop set (serie descendente que sí computa).
+  type: SetType;
 };
 
 export type WorkoutExercise = ExerciseTemplate & {
@@ -161,8 +166,8 @@ type RoutineRow = {
 };
 
 const DATABASE_NAME = "diario-fit.db";
-const CURRENT_SCHEMA = 6;
-const BACKUP_VERSION = 6;
+const CURRENT_SCHEMA = 7;
+const BACKUP_VERSION = 7;
 const BACKUP_TABLES = {
   app_settings: ["key", "value"],
   exercise_library: [
@@ -236,6 +241,7 @@ const BACKUP_TABLES = {
     "reps",
     "rir",
     "rest_seconds",
+    "set_type",
   ],
   body_measurements: [
     "id",
@@ -560,6 +566,7 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
               reps INTEGER,
               rir REAL,
               rest_seconds INTEGER NOT NULL,
+              set_type TEXT CHECK (set_type IS NULL OR set_type IN ('normal', 'warmup', 'dropset')),
               UNIQUE (session_exercise_id, set_number)
             );
             CREATE TABLE IF NOT EXISTS body_measurements (
@@ -696,6 +703,11 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
               await db.runAsync(
                 "UPDATE exercise_library SET is_bodyweight = 1 WHERE id IN ('builtin-pullup', 'builtin-plank')",
               );
+            }
+            if ((version?.user_version || 0) < 7) {
+              await db.execAsync(`
+              ALTER TABLE workout_sets ADD COLUMN set_type TEXT CHECK (set_type IS NULL OR set_type IN ('normal', 'warmup', 'dropset'));
+            `);
             }
             await db.runAsync(
               "INSERT OR IGNORE INTO app_settings (key, value) VALUES ('system', 'metric');",
@@ -1008,6 +1020,7 @@ export async function beginSession(
          JOIN sessions s ON s.id = se.session_id
          WHERE (se.library_exercise_id = ? OR lower(se.name) = lower(?))
            AND s.status = 'completed'
+           AND ws.set_type IS NOT 'warmup'
            AND s.id = (
              SELECT s2.id FROM sessions s2
              JOIN session_exercises se2 ON se2.session_id = s2.id
@@ -1130,6 +1143,7 @@ export async function getSessionById(
       reps: number | null;
       rir: number | null;
       rest_seconds: number;
+      set_type: string | null;
     }>(
       "SELECT * FROM workout_sets WHERE session_exercise_id = ? ORDER BY set_number",
       exercise.id,
@@ -1157,6 +1171,10 @@ export async function getSessionById(
         reps: set.reps,
         rir: set.rir,
         restSeconds: set.rest_seconds,
+        type:
+          set.set_type === "warmup" || set.set_type === "dropset"
+            ? set.set_type
+            : "normal",
       })),
     });
   }
@@ -1211,11 +1229,12 @@ export async function updateWorkoutSet(set: WorkoutSet): Promise<void> {
     if (!previous) return;
 
     await db.runAsync(
-      "UPDATE workout_sets SET weight = ?, reps = ?, rir = ?, rest_seconds = ? WHERE id = ?",
+      "UPDATE workout_sets SET weight = ?, reps = ?, rir = ?, rest_seconds = ?, set_type = ? WHERE id = ?",
       set.weight,
       set.reps,
       set.rir,
       set.restSeconds,
+      set.type === "normal" ? null : set.type,
       set.id,
     );
 
@@ -1408,8 +1427,8 @@ export async function restoreWorkoutSet(
       sessionExerciseId,
     );
     await db.runAsync(
-      `INSERT INTO workout_sets (id, session_exercise_id, set_number, weight, reps, rir, rest_seconds)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO workout_sets (id, session_exercise_id, set_number, weight, reps, rir, rest_seconds, set_type)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       createId(),
       sessionExerciseId,
       insertionIndex,
@@ -1417,6 +1436,7 @@ export async function restoreWorkoutSet(
       set.reps,
       set.rir,
       set.restSeconds,
+      set.type === "normal" ? null : set.type,
     );
     const existing = await db.getAllAsync<{ id: string; set_number: number }>(
       "SELECT id, set_number FROM workout_sets WHERE session_exercise_id = ? AND set_number < 0",
@@ -1449,6 +1469,7 @@ export async function finishSession(sessionId: string): Promise<void> {
       FROM session_exercises se
       JOIN workout_sets ws ON ws.session_exercise_id = se.id
       WHERE se.session_id = ? AND ws.reps IS NOT NULL
+        AND ws.set_type IS NOT 'warmup'
       ORDER BY se.order_index, ws.set_number
     `,
       sessionId,
@@ -1478,7 +1499,8 @@ export async function finishSession(sessionId: string): Promise<void> {
         `SELECT ws.weight, ws.reps FROM workout_sets ws
          JOIN session_exercises se ON se.id = ws.session_exercise_id
          JOIN sessions s ON s.id = se.session_id
-         WHERE lower(se.name) = lower(?) AND s.id != ? AND ws.reps IS NOT NULL`,
+         WHERE lower(se.name) = lower(?) AND s.id != ? AND ws.reps IS NOT NULL
+           AND ws.set_type IS NOT 'warmup'`,
         group.name,
         sessionId,
       );
@@ -1620,6 +1642,7 @@ export async function listExerciseProgress(
          SELECT id FROM exercise_library WHERE name = ? COLLATE NOCASE
        ))
        AND ws.reps IS NOT NULL
+       AND ws.set_type IS NOT 'warmup'
        AND (? IS NULL OR s.date >= ?)
        AND (? IS NULL OR s.date <= ?)
      GROUP BY s.id, s.session_number, s.date
@@ -1643,6 +1666,7 @@ export async function listPersonalRecords(): Promise<PersonalRecord[]> {
      JOIN workout_sets ws ON ws.session_exercise_id = se.id
      LEFT JOIN exercise_library el ON el.id = se.library_exercise_id
      WHERE s.status = 'completed' AND ws.reps IS NOT NULL
+       AND ws.set_type IS NOT 'warmup'
      GROUP BY COALESCE(se.library_exercise_id, lower(se.name))
      ORDER BY exerciseName COLLATE NOCASE`,
   );
@@ -1664,6 +1688,7 @@ export async function listWeeklyMuscleVolume(
      LEFT JOIN exercise_library el ON el.id = se.library_exercise_id
      WHERE s.status = 'completed' AND s.date >= ?
        AND ws.reps IS NOT NULL
+       AND ws.set_type IS NOT 'warmup'
      GROUP BY weekStart, muscleGroup
      ORDER BY weekStart DESC, volume DESC`,
     startDate,
@@ -1871,18 +1896,21 @@ export async function importDatabaseBackup(content: string): Promise<void> {
     }
     const columns = BACKUP_TABLES[table] as readonly string[];
     const inputColumns =
-      table === "exercise_library" && backup.version < 6
+      table === "workout_sets" && backup.version < 7
         ? columns.slice(0, -1)
-        : table === "sessions" && backup.version < 3
-          ? columns.slice(0, -5)
-          : (table === "routine_exercises" || table === "session_exercises") &&
-              backup.version === 1
-            ? columns.slice(0, -3)
+        : table === "exercise_library" && backup.version < 6
+          ? columns.slice(0, -1)
+          : table === "sessions" && backup.version < 3
+            ? columns.slice(0, -5)
             : (table === "routine_exercises" ||
                   table === "session_exercises") &&
-                backup.version < 4
-              ? columns.slice(0, -1)
-              : columns;
+                backup.version === 1
+              ? columns.slice(0, -3)
+              : (table === "routine_exercises" ||
+                    table === "session_exercises") &&
+                  backup.version < 4
+                ? columns.slice(0, -1)
+                : columns;
     prepared[table] = rows.map((row, index) => {
       if (!row || typeof row !== "object" || Array.isArray(row))
         throw new Error(`Fila inválida en ${table} (${index + 1}).`);

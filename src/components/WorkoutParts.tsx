@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as Haptics from "expo-haptics";
 import { NestableDraggableFlatList } from "react-native-draggable-flatlist";
 import { Button } from "./ui";
-import type { Routine, WorkoutSession, WorkoutSet } from "../database";
+import type { Routine, SetType, WorkoutSession, WorkoutSet } from "../database";
 import { useThemeStyles } from "../hooks/useTheme";
 import {
+  SET_TYPE_LABELS,
   bestSet,
   displayNumber,
   exerciseGroupLabel,
@@ -43,16 +44,18 @@ export function SetLine({
   const [reps, setReps] = useState(set.reps === null ? "" : String(set.reps));
   const [rir, setRir] = useState(set.rir === null ? "" : String(set.rir));
   const [rest, setRest] = useState(String(set.restSeconds));
+  const [setType, setSetType] = useState<SetType>(set.type);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const updatedSet = useCallback(
     () => ({
       ...set,
+      type: setType,
       weight: bodyweight ? null : parseOptionalDecimal(weight),
       reps: reps.trim() === "" ? null : Number(reps),
       rir: parseOptionalDecimal(rir),
       restSeconds: Math.max(0, Number(rest) || 0),
     }),
-    [set, weight, reps, rir, rest, bodyweight],
+    [set, setType, weight, reps, rir, rest, bodyweight],
   );
   const reportSaveError = (caught: unknown) => {
     Alert.alert(
@@ -63,6 +66,12 @@ export function SetLine({
   const save = () => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     void onSave(updatedSet()).catch(reportSaveError);
+  };
+  const chooseType = (next: SetType) => {
+    if (next === setType) return;
+    setSetType(next);
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    void onSave({ ...updatedSet(), type: next }).catch(reportSaveError);
   };
   const adjustWeight = (direction: -1 | 1) => {
     const current = Number(weight.replace(",", "."));
@@ -108,10 +117,27 @@ export function SetLine({
   return (
     <View style={styles.setEntry}>
       <View style={styles.setEntryHeader}>
-        <View style={styles.setBadge}>
+        <View
+          style={[
+            styles.setBadge,
+            setType === "warmup" && styles.setBadgeWarmup,
+            setType === "dropset" && styles.setBadgeDrop,
+          ]}>
           <Text style={styles.setBadgeText}>{set.setNumber}</Text>
         </View>
-        <Text style={styles.setEntryTitle}>Serie {set.setNumber}</Text>
+        <Text style={styles.setEntryTitle}>
+          Serie {set.setNumber}
+          {setType === "warmup" ? (
+            <Text style={styles.setTypeLabelWarmup}>
+              {` · ${SET_TYPE_LABELS.warmup}`}
+            </Text>
+          ) : null}
+          {setType === "dropset" ? (
+            <Text style={styles.setTypeLabelDrop}>
+              {` · ${SET_TYPE_LABELS.dropset}`}
+            </Text>
+          ) : null}
+        </Text>
         {previousSet && onCopy ? (
           <Pressable
             accessibilityRole="button"
@@ -128,6 +154,42 @@ export function SetLine({
             <Text style={styles.removeSetText}>×</Text>
           </Pressable>
         ) : null}
+      </View>
+      <View style={styles.setTypeRow}>
+        {(["normal", "warmup", "dropset"] as SetType[]).map((value) => {
+          const selected = setType === value;
+          const label = SET_TYPE_LABELS[value];
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              accessibilityLabel={`Marcar serie ${set.setNumber} como ${label}`}
+              onPress={() => chooseType(value)}
+              style={[
+                styles.setTypeChip,
+                selected &&
+                  (value === "warmup"
+                    ? styles.setTypeChipWarmup
+                    : value === "dropset"
+                      ? styles.setTypeChipDrop
+                      : styles.setTypeChipNormal),
+              ]}>
+              <Text
+                style={[
+                  styles.setTypeChipText,
+                  selected &&
+                    (value === "warmup"
+                      ? styles.setTypeChipTextWarmup
+                      : value === "dropset"
+                        ? styles.setTypeChipTextDrop
+                        : styles.setTypeChipTextNormal),
+                ]}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
       <View style={styles.setFields}>
         <View style={styles.setPrimaryFields}>
