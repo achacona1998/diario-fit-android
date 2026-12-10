@@ -31,6 +31,7 @@ import {
   getSettings,
   getWeekStart,
   importDatabaseBackup,
+  listAuditLogs,
   listExerciseProgress,
   listExerciseLibrary,
   listMeasurements,
@@ -50,6 +51,7 @@ import {
   updateSessionContext,
   updateSessionNotes,
   updateWorkoutSet,
+  type AuditLogEntry,
   type ExerciseTemplate,
   type ExerciseProgressPoint,
   type ExerciseLibraryEntry,
@@ -120,6 +122,8 @@ function useWorkoutController() {
   const [records, setRecords] = useState<PerformanceRecord[]>([]);
 
   const [personalRecords, setPersonalRecords] = useState<PersonalRecord[]>([]);
+
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
   const [weeklyMuscleVolume, setWeeklyMuscleVolume] = useState<
     WeeklyMuscleVolume[]
@@ -368,6 +372,7 @@ function useWorkoutController() {
       muscleVolume,
       sessionCounts,
       plannedCount,
+      auditList,
     ] = await Promise.all([
       listRoutines(),
       listRecentSessions(),
@@ -382,6 +387,7 @@ function useWorkoutController() {
       listWeeklyMuscleVolume(analyticsStartDate),
       listWeeklySessionCounts(analyticsStartDate),
       getPlannedWorkoutCount(),
+      listAuditLogs(),
     ]);
     setRoutines(routineList);
     setExerciseLibrary(library);
@@ -390,6 +396,7 @@ function useWorkoutController() {
     setMeasurements(measurementList);
     setRecords(performanceList);
     setPersonalRecords(recordList);
+    setAuditLogs(auditList);
     setWeeklyMuscleVolume(muscleVolume);
     setWeeklySessionCounts(sessionCounts);
     setPlannedWorkoutCount(plannedCount);
@@ -1973,6 +1980,8 @@ function useWorkoutController() {
     setRecords,
     personalRecords,
     setPersonalRecords,
+    auditLogs,
+    setAuditLogs,
     weeklyMuscleVolume,
     setWeeklyMuscleVolume,
     weeklySessionCounts,

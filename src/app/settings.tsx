@@ -4,13 +4,73 @@ import { Alert, Pressable, Switch, Text, View } from "react-native";
 import { useRef, useState } from "react";
 import * as LocalAuthentication from "expo-local-authentication";
 import Constants from "expo-constants";
-import { WEEKDAYS } from "../utils/workout";
+import {
+  WEEKDAYS,
+  SET_TYPE_LABELS,
+  displayNumber,
+  formatDate,
+} from "../utils/workout";
 import { useWorkout } from "../hooks/useWorkout";
+import type { AuditLogEntry } from "../database";
 import ScreenHeader from "../components/ScreenHeader";
 import ScreenContainer from "../components/ScreenContainer";
 
+function describeAudit(entry: AuditLogEntry, weightUnit: string): string {
+  const changes: string[] = [];
+  if (entry.previousWeight !== entry.newWeight) {
+    changes.push(
+      `Peso: ${displayNumber(entry.previousWeight)} → ${displayNumber(entry.newWeight)} ${weightUnit}`,
+    );
+  }
+  if (entry.previousReps !== entry.newReps) {
+    changes.push(
+      `Reps: ${displayNumber(entry.previousReps, 0)} → ${displayNumber(entry.newReps, 0)}`,
+    );
+  }
+  if (entry.previousRir !== entry.newRir) {
+    changes.push(
+      `RIR: ${displayNumber(entry.previousRir, 0)} → ${displayNumber(entry.newRir, 0)}`,
+    );
+  }
+  if (entry.previousSetType !== entry.newSetType) {
+    changes.push(
+      `Tipo: ${entry.previousSetType ? SET_TYPE_LABELS[entry.previousSetType] : "Normal"} → ${
+        entry.newSetType ? SET_TYPE_LABELS[entry.newSetType] : "Normal"
+      }`,
+    );
+  }
+  return changes.join("\n");
+}
+
 export default function SettingsScreen() {
-  const { settings, profileName, setProfileName, profileTrainingDays, setProfileTrainingDays, reminderEnabled, setReminderEnabled, reminderTime, setReminderTime, headerDefaults, setHeaderDefaults, weightUnit, lengthUnit, run, saveProfile, saveReminders, exportBackup, exportEncryptedBackup, exportSessionsCsv, exportMeasurementsCsv, exportPdfReport, chooseBackup, persistSetting, togglePresentationMode } = useWorkout();
+  const {
+    settings,
+    profileName,
+    setProfileName,
+    profileTrainingDays,
+    setProfileTrainingDays,
+    reminderEnabled,
+    setReminderEnabled,
+    reminderTime,
+    setReminderTime,
+    headerDefaults,
+    setHeaderDefaults,
+    weightUnit,
+    lengthUnit,
+    run,
+    saveProfile,
+    saveReminders,
+    exportBackup,
+    exportEncryptedBackup,
+    exportSessionsCsv,
+    exportMeasurementsCsv,
+    exportPdfReport,
+    chooseBackup,
+    persistSetting,
+    togglePresentationMode,
+    presentationMode,
+    auditLogs,
+  } = useWorkout();
   const { COLORS: currentColors, styles } = useThemeStyles();
   const [backupPassphrase, setBackupPassphrase] = useState("");
   const [backupPassphraseConfirm, setBackupPassphraseConfirm] = useState("");
@@ -32,10 +92,12 @@ export default function SettingsScreen() {
       ),
     );
   }
-  function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
+  function renderHeader(title: string, subtitle: string) {
+    return <ScreenHeader title={title} subtitle={subtitle} />;
+  }
   return <ScreenContainer>{renderSettings()}</ScreenContainer>;
 
-function renderSettings() {
+  function renderSettings() {
     const selected = JSON.parse(settings.reminder || '{"days":[1,3,5]}');
     return (
       <>
@@ -136,7 +198,8 @@ function renderSettings() {
                     void run(async () => {
                       if (reminderEnabled)
                         await saveReminders(true, reminderTime, nextDays);
-                      else await persistSetting("reminder", JSON.stringify(next));
+                      else
+                        await persistSetting("reminder", JSON.stringify(next));
                     });
                   }}>
                   <Text
@@ -231,26 +294,32 @@ function renderSettings() {
             <View style={{ flex: 1 }}>
               <Text style={styles.exerciseName}>Bloqueo biométrico</Text>
               <Text style={styles.metaText}>
-                Solicita autenticación al volver a Diario Fit desde segundo plano.
+                Solicita autenticación al volver a Diario Fit desde segundo
+                plano.
               </Text>
             </View>
             <Switch
               accessibilityLabel="Activar bloqueo biométrico de Diario Fit"
               value={settings.app_lock_enabled === "true"}
               onValueChange={(enabled) =>
-                void run(async () => {
-                  if (enabled) {
-                    if (
-                      !(await LocalAuthentication.hasHardwareAsync()) ||
-                      !(await LocalAuthentication.isEnrolledAsync())
-                    ) {
-                      throw new Error(
-                        "Configura primero una huella o método biométrico en el dispositivo.",
-                      );
+                void run(
+                  async () => {
+                    if (enabled) {
+                      if (
+                        !(await LocalAuthentication.hasHardwareAsync()) ||
+                        !(await LocalAuthentication.isEnrolledAsync())
+                      ) {
+                        throw new Error(
+                          "Configura primero una huella o método biométrico en el dispositivo.",
+                        );
+                      }
                     }
-                  }
-                  await persistSetting("app_lock_enabled", String(enabled));
-                }, enabled ? "Bloqueo biométrico activado." : "Bloqueo desactivado.")
+                    await persistSetting("app_lock_enabled", String(enabled));
+                  },
+                  enabled
+                    ? "Bloqueo biométrico activado."
+                    : "Bloqueo desactivado.",
+                )
               }
               trackColor={{ true: currentColors.green }}
             />
@@ -335,6 +404,38 @@ function renderSettings() {
             }
           />
         </Card>
+        {presentationMode ? null : (
+          <Card>
+            <Text style={styles.sectionTitle}>Auditoría de cambios</Text>
+            <Text style={styles.bodyText}>
+              Registro inmutable de las correcciones hechas en series ya
+              guardadas. Solo se añaden entradas: no se pueden editar ni borrar.
+            </Text>
+            {auditLogs.length === 0 ? (
+              <Text style={styles.metaText}>
+                Aún no hay cambios registrados.
+              </Text>
+            ) : (
+              auditLogs.slice(0, 50).map((entry) => (
+                <View key={entry.id} style={styles.setEntry}>
+                  <Text style={styles.exerciseName}>
+                    {entry.exerciseName} · Serie {entry.setNumber}
+                  </Text>
+                  <Text style={styles.metaText}>
+                    {entry.sessionName} ·{" "}
+                    {formatDate(entry.changedAt, {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    })}
+                  </Text>
+                  <Text style={[styles.bodyText, styles.auditChange]}>
+                    {describeAudit(entry, weightUnit)}
+                  </Text>
+                </View>
+              ))
+            )}
+          </Card>
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Diario Fit, versión ${appVersion}`}
