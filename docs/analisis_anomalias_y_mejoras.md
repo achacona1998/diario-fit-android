@@ -59,8 +59,7 @@ Se robusteció `isBodyweightExercise` en `src/utils/workout.ts`:
 1. ~~**Detección heurística incompleta de peso corporal.**~~ **RESUELTO (Fase A).** `isBodyweightExercise` ahora reconoce ejercicios intrínsecos por nombre (dominadas, fondos, flexiones, planchas, abdominales, remo invertido, etc.) además del equipo declarado, descartando variantes con máquina/lastre/asistencia. Ejemplos corregidos: **"Dominadas"** (equipo _"Barra de dominadas"_) y **"Fondos"**.
    - _Nota_: seguía sin requerir migración de esquema; si se desea una precisión del 100 % (sin heurística), en el futuro convendría un campo explícito `isBodyweight` en la biblioteca (requeriría subir `CURRENT_SCHEMA`).
 
-2. **Ejercicios isométricos sin campo de tiempo.** La "Plancha" (isométrica) usa `reps` como proxy de la duración. No existe un campo de `segundos`/`tiempo`, lo que hace ambiguo el progreso isométrico (no se puede distinguir "30 reps" de "30 segundos").
-   - _Impacto_: métricas de progreso de ejercicios isométricos poco fiables.
+2. ~~**Ejercicios isométricos sin campo de tiempo.**~~ **RESUELTO (Fase B).** Se añadió `isTimedExercise` (plancha, plank, isométrico, hollow hold, wall sit, colgado, dead hang, static hold, copenhagen) y una unidad configurable en la captura: el campo de la serie se rotula **SEG** para estos ejercicios, y en sesiones y progreso se muestran `N seg` y la métrica **Tiempo** (sin migración: los segundos se registran en la columna `reps`).
 
 ### 3.2 Severidad media
 
@@ -73,7 +72,7 @@ Se robusteció `isBodyweightExercise` en `src/utils/workout.ts`:
 
 ### 3.3 Severidad baja / observaciones
 
-6. **Volumen del home = 0 en sesiones de peso corporal.** Coherente con no contar carga externa, pero puede confundir a primera vista. Convendría etiquetarlo explícitamente (p. ej. "Volumen de carga externa" + contador de series de peso corporal).
+6. ~~**Volumen del home = 0 en sesiones de peso corporal.**~~ **RESUELTO (Fase D).** El home ahora rotula la métrica como **"Volumen de carga externa"** (`kg × reps · sin peso corporal`) y la pantalla de Progreso añade un panel **"Balance de volumen"** que compara la carga externa con el conteo de series a peso corporal, eliminando la ambigüedad.
 7. **Modo presentación** ya existe (5 taps en versión) pero no cubre el bloque de récords de peso corporal con el nuevo etiquetado; verificar paridad.
 8. **Backups**: el export/import JSON opera sobre las tablas crudas, por lo que las series sin peso (`weight = NULL`) se restauran fielmente. Sin anomalía detectada.
 
@@ -87,28 +86,29 @@ Se robusteció `isBodyweightExercise` en `src/utils/workout.ts`:
 - **A2.** ✅ `WorkoutModal` oculta el campo "Peso sugerido" cuando el ejercicio es de peso corporal.
 - **A3.** ✅ Saludo neutro en el home (`Hola.` / `Hola, {nombre}.`).
 
-### Fase B — Ejercicios isométricos y por tiempo
+### Fase B — Ejercicios isométricos y por tiempo — IMPLEMENTADA
 
-- **B1.** Añadir modalidad **"por tiempo"** al modelo de serie (segundos) para planchas, colgados, etc., sin romper compatibilidad (reutilizar `reps` como "unidades" con unidad configurable, o un campo `durationSeconds`).
-- **B2.** Gráficas de progreso específicas para isométricos (tiempo vs. sesión).
+- **B1.** ✅ Helper `isTimedExercise` + prop `timed` en `SetLine`: el campo se rotula **SEG** y se muestran `N seg` en la pantalla de entrenamiento, el detalle de sesión y el resumen semanal. Los segundos se registran en la columna `reps` (unidad configurable, sin migración).
+- **B2.** ✅ La métrica de progreso pasa a **"Tiempo" (seg)** para ejercicios por tiempo, reutilizando el gráfico de barras por sesión.
 
-### Fase C — Analítica de sobrecarga progresiva (roadmap Fase 10)
+### Fase C — Analítica de sobrecarga progresiva (roadmap Fase 10) — IMPLEMENTADA
 
-- **C1.** Sugerencia de progresión **por reps y por dificultad** para peso corporal (ya iniciada en `buildProgressionSuggestion`): proponer subir reps dentro del rango o pasar a una variante más difícil.
-- **C2.** Mapa de calor de grupos musculares por volumen de carga **y** conteo de series (separar claramente carga externa de trabajo corporal).
-- **C3.** Detección de estancamiento (meseta) e indicadores de deload.
+- **C1.** ✅ `buildProgressionSuggestion` fija un objetivo concreto para peso corporal (`maxReps + 2` reps o segundos) e invita a una variante más difícil.
+- **C2.** ✅ `listWeeklyMuscleVolume` y `WeeklyMuscleVolume` exponen `weightedSets` y `bodyweightSets`; la tarjeta de volumen muscular muestra el desglose de carga externa vs. peso corporal.
+- **C3.** ✅ Nuevo `buildStagnationHint`: detecta **meseta** (tres sesiones sin superar la mejor marca) y **señal de fatiga/deload** (mejor marca en descenso), mostrado junto a la sugerencia en la pantalla de entrenamiento.
 
-### Fase D — UX y visualización
+### Fase D — UX y visualización — IMPLEMENTADA
 
-- **D1.** Panel "Volumen: carga externa vs. peso corporal" para transparencia de datos.
-- **D2.** Filtro de métrica "Reps" por defecto en ejercicios de peso corporal en la pantalla de Progreso.
-- **D3.** Badge visual de "Peso corporal" en las tarjetas de ejercicio.
+- **D1.** ✅ Panel **"Balance de volumen"** (carga externa y series con/sin carga) y etiqueta del home aclarada como "Volumen de carga externa".
+- **D2.** ✅ Al seleccionar un ejercicio de peso corporal, la métrica de progreso cambia a **Repeticiones** por defecto.
+- **D3.** ✅ Badge **"Peso corporal" / "Por tiempo"** en las tarjetas de ejercicio.
 
 ---
 
 ## 5. Estado de calidad
 
-- `npx tsc --noEmit`: **0 errores**.
+- `npx tsc --noEmit`: **0 errores** (verificado tras cada fase).
 - `npx expo lint`: **0 errores**, 1 warning preexistente (`WorkoutContext.tsx:506`).
-- Sin cambios de esquema de base de datos ⇒ sin migraciones ni riesgo de pérdida de datos.
+- Sin cambios de esquema de base de datos ⇒ sin migraciones ni riesgo de pérdida de datos (todas las fases).
 - Paridad de datos asegurada entre lógica (`database.ts`/`WorkoutContext.tsx`), UI (workout/sessions/progress/index), exportaciones (CSV mantiene la columna "Peso" vacía para peso corporal; PDF ahora incluye `N reps`).
+- Commits por fase: Fase B (`e34f67c`), Fase C (`e9a565f`), Fase D (`32d932b`).
