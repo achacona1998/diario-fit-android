@@ -3,11 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as Haptics from "expo-haptics";
 import { NestableDraggableFlatList } from "react-native-draggable-flatlist";
 import { Button } from "./ui";
-import type {
-  Routine,
-  WorkoutSession,
-  WorkoutSet,
-} from "../database";
+import type { Routine, WorkoutSession, WorkoutSet } from "../database";
 import { useThemeStyles } from "../hooks/useTheme";
 import {
   bestSet,
@@ -28,6 +24,7 @@ export function SetLine({
   onComplete,
   weightUnit,
   bodyweight = false,
+  timed = false,
 }: {
   set: WorkoutSet;
   previousSet?: WorkoutSet;
@@ -37,6 +34,7 @@ export function SetLine({
   onComplete: (set: WorkoutSet) => void;
   weightUnit: string;
   bodyweight?: boolean;
+  timed?: boolean;
 }) {
   const { styles } = useThemeStyles();
   const [weight, setWeight] = useState(
@@ -134,7 +132,7 @@ export function SetLine({
       <View style={styles.setFields}>
         <View style={styles.setPrimaryFields}>
           {bodyweight ? null : (
-  <View style={styles.setStepperField}>
+            <View style={styles.setStepperField}>
               <Text style={styles.setFieldLabel}>
                 {weightUnit.toLocaleUpperCase("es")}
               </Text>
@@ -168,18 +166,18 @@ export function SetLine({
             </View>
           )}
           <View style={styles.setStepperField}>
-            <Text style={styles.setFieldLabel}>REPS</Text>
+            <Text style={styles.setFieldLabel}>{timed ? "SEG" : "REPS"}</Text>
             <View style={styles.setStepperControl}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Restar una repetición a la serie ${set.setNumber}`}
+                accessibilityLabel={`Restar ${timed ? "un segundo" : "una repetición"} a la serie ${set.setNumber}`}
                 hitSlop={4}
                 onPress={() => adjustReps(-1)}
                 style={styles.setAdjustmentButton}>
                 <Text style={styles.setAdjustmentText}>-</Text>
               </Pressable>
               <TextInput
-                accessibilityLabel={`Repeticiones de la serie ${set.setNumber}`}
+                accessibilityLabel={`${timed ? "Segundos" : "Repeticiones"} de la serie ${set.setNumber}`}
                 value={reps}
                 onChangeText={setReps}
                 onBlur={save}
@@ -189,7 +187,7 @@ export function SetLine({
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Sumar una repetición a la serie ${set.setNumber}`}
+                accessibilityLabel={`Sumar ${timed ? "un segundo" : "una repetición"} a la serie ${set.setNumber}`}
                 hitSlop={4}
                 onPress={() => adjustReps(1)}
                 style={styles.setAdjustmentButton}>
@@ -206,7 +204,10 @@ export function SetLine({
               void onSave(updated)
                 .then(() => {
                   void Haptics.selectionAsync().catch((caught: unknown) =>
-                    console.warn("No se pudo emitir la respuesta háptica.", caught),
+                    console.warn(
+                      "No se pudo emitir la respuesta háptica.",
+                      caught,
+                    ),
                   );
                   onComplete(updated);
                 })
@@ -388,9 +389,7 @@ export function RoutineExerciseList({ routine }: { routine: Routine }) {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Quitar ejercicio del grupo"
-                    onPress={() =>
-                      void clearExerciseGrouping(routine, groupId)
-                    }
+                    onPress={() => void clearExerciseGrouping(routine, groupId)}
                     style={styles.groupRemoveButton}>
                     <Text style={styles.groupRemoveText}>×</Text>
                   </Pressable>

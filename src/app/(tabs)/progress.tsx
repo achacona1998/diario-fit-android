@@ -2,19 +2,58 @@ import { Card, SectionTitle, Field } from "../../components/ui";
 import { useThemeStyles } from "../../hooks/useTheme";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import type { ExerciseProgressPoint, Measurement } from "../../database";
-import { MEASURE_FIELDS, formatDate, localDateString, displayNumber, ProgressRange, ProgressMetric } from "../../utils/workout";
+import {
+  MEASURE_FIELDS,
+  formatDate,
+  localDateString,
+  displayNumber,
+  isTimedExercise,
+  ProgressRange,
+  ProgressMetric,
+} from "../../utils/workout";
 import { EmptyState } from "../../components/WorkoutParts";
 import { useWorkout } from "../../hooks/useWorkout";
 import ScreenHeader from "../../components/ScreenHeader";
 import ScreenContainer from "../../components/ScreenContainer";
 
 export default function ProgressScreen() {
-  const { measurements, records, personalRecords, weeklyMuscleVolume, weeklySessionCounts, plannedWorkoutCount, progressExercises, selectedProgressExercise, setSelectedProgressExercise, progressRange, setProgressRange, progressRangeStartInput, setProgressRangeStartInput, progressRangeEndInput, setProgressRangeEndInput, progressMetric, setProgressMetric, exerciseProgress, progressLoading, progressError, setModal, setPerformanceWeight, setPerformanceReps, setPerformanceExercise, weightUnit, openMeasurement, getWeekStart, presentationMode } = useWorkout();
+  const {
+    measurements,
+    records,
+    personalRecords,
+    weeklyMuscleVolume,
+    weeklySessionCounts,
+    plannedWorkoutCount,
+    progressExercises,
+    selectedProgressExercise,
+    setSelectedProgressExercise,
+    progressRange,
+    setProgressRange,
+    progressRangeStartInput,
+    setProgressRangeStartInput,
+    progressRangeEndInput,
+    setProgressRangeEndInput,
+    progressMetric,
+    setProgressMetric,
+    exerciseProgress,
+    progressLoading,
+    progressError,
+    setModal,
+    setPerformanceWeight,
+    setPerformanceReps,
+    setPerformanceExercise,
+    weightUnit,
+    openMeasurement,
+    getWeekStart,
+    presentationMode,
+  } = useWorkout();
   const { styles } = useThemeStyles();
-  function renderHeader(title: string, subtitle: string) { return <ScreenHeader title={title} subtitle={subtitle} />; }
+  function renderHeader(title: string, subtitle: string) {
+    return <ScreenHeader title={title} subtitle={subtitle} />;
+  }
   return <ScreenContainer>{renderProgress()}</ScreenContainer>;
 
-function renderProgress() {
+  function renderProgress() {
     const previousMeasure = measurements[1];
     const currentWeekStart = getWeekStart();
     const analysisWeeks = Array.from({ length: 8 }, (_, index) => {
@@ -42,13 +81,18 @@ function renderProgress() {
     const thisWeekMuscleVolume = weeklyMuscleVolume.filter(
       (item) => item.weekStart === currentWeekStart,
     );
+    const timedExercise = isTimedExercise({ name: selectedProgressExercise });
     const metricOptions: {
       key: ProgressMetric;
       label: string;
       unit: string;
     }[] = [
       { key: "weight", label: "Peso", unit: weightUnit },
-      { key: "reps", label: "Repeticiones", unit: "reps" },
+      {
+        key: "reps",
+        label: timedExercise ? "Tiempo" : "Repeticiones",
+        unit: timedExercise ? "seg" : "reps",
+      },
       { key: "volume", label: "Volumen", unit: `${weightUnit}·reps` },
     ];
     const metric =
@@ -486,12 +530,16 @@ function renderProgress() {
         <SectionTitle
           title="Marcas registradas"
           action={presentationMode ? undefined : "+ Registrar"}
-          onAction={presentationMode ? undefined : () => {
-            setPerformanceExercise("");
-            setPerformanceWeight("");
-            setPerformanceReps("");
-            setModal("performance");
-          }}
+          onAction={
+            presentationMode
+              ? undefined
+              : () => {
+                  setPerformanceExercise("");
+                  setPerformanceWeight("");
+                  setPerformanceReps("");
+                  setModal("performance");
+                }
+          }
         />
         {records.map((record) => (
           <Card key={record.id} style={styles.recordRow}>

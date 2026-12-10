@@ -2,7 +2,11 @@ import { Card, SectionTitle } from "../../components/ui";
 import { useThemeStyles } from "../../hooks/useTheme";
 import { Alert, Text } from "react-native";
 import type { WorkoutSession } from "../../database";
-import { displayNumber, sessionDuration } from "../../utils/workout";
+import {
+  displayNumber,
+  isTimedExercise,
+  sessionDuration,
+} from "../../utils/workout";
 import { SessionCard } from "../../components/WorkoutParts";
 import { useWorkout } from "../../hooks/useWorkout";
 import ScreenHeader from "../../components/ScreenHeader";
@@ -100,11 +104,12 @@ export default function SessionsScreen() {
   function showSessionAlert(session: WorkoutSession) {
     const details = session.exercises
       .map((exercise) => {
+        const unit = isTimedExercise(exercise) ? "seg" : "reps";
         const sets = exercise.sets
           .filter((set) => set.reps !== null)
           .map((set) =>
             set.weight === null
-              ? `${set.reps} reps · RIR ${displayNumber(set.rir)}`
+              ? `${set.reps} ${unit} · RIR ${displayNumber(set.rir)}`
               : `${displayNumber(set.weight)} ${weightUnit} × ${set.reps} · RIR ${displayNumber(set.rir)}`,
           )
           .join("\n");

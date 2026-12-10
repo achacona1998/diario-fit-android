@@ -23,6 +23,7 @@ import {
   formatDuration,
   exerciseGroupLabel,
   isBodyweightExercise,
+  isTimedExercise,
 } from "../../utils/workout";
 import { SetLine, EmptyState } from "../../components/WorkoutParts";
 import { useWorkout } from "../../hooks/useWorkout";
@@ -278,6 +279,7 @@ export default function WorkoutScreen() {
           const previous = findPreviousExercise(exercise, sessions);
           const previousExercise = previous?.exercise;
           const bodyweight = isBodyweightExercise(exercise);
+          const timed = isTimedExercise(exercise);
           const previousSets =
             previousExercise?.sets.filter(
               (set) => set.reps !== null && (bodyweight || set.weight !== null),
@@ -305,7 +307,8 @@ export default function WorkoutScreen() {
                     </Text>
                     <Text style={styles.metaText}>
                       {exercise.targetSets} series · {exercise.minReps}–
-                      {exercise.maxReps} reps · RIR {exercise.targetRir}
+                      {exercise.maxReps} {timed ? "seg" : "reps"} · RIR{" "}
+                      {exercise.targetRir}
                     </Text>
                     <Text style={styles.metaText}>
                       {exercise.muscleGroup || "Sin clasificar"} ·{" "}
@@ -381,7 +384,7 @@ export default function WorkoutScreen() {
                               set.weight === null
                                 ? ""
                                 : `${displayNumber(set.weight)} ${weightUnit} × `
-                            }${set.reps} reps · RIR ${displayNumber(set.rir)}`,
+                            }${set.reps} ${timed ? "seg" : "reps"} · RIR ${displayNumber(set.rir)}`,
                         )
                         .join("   ")}
                     </Text>
@@ -409,6 +412,7 @@ export default function WorkoutScreen() {
                     }
                     weightUnit={weightUnit}
                     bodyweight={bodyweight}
+                    timed={timed}
                     onSave={saveSet}
                     onComplete={(updated) => void completeSet(updated)}
                     onDelete={

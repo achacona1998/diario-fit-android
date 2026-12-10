@@ -398,6 +398,14 @@ export function isBodyweightExercise(exercise: {
   );
 }
 
+// Ejercicios isométricos o medidos "por tiempo": la unidad registrada son segundos.
+const TIMED_NAME =
+  /(planchas?|\bplanks?\b|isom[eé]tric|hollow[\s-]?hold|wall[\s-]?sit|sentadilla en (la )?pared|silla en (la )?pared|colgad[oa]s?|dead[\s-]?hang|static[\s-]?hold|copenhagen|puente isom)/;
+
+export function isTimedExercise(exercise: { name: string }): boolean {
+  return TIMED_NAME.test(exercise.name.toLocaleLowerCase("es"));
+}
+
 export function buildProgressionSuggestion({
   exercise,
   sessions,
