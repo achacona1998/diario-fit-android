@@ -784,19 +784,30 @@ export default function ProgressScreen() {
           {personalRecords.length ? (
             personalRecords.slice(0, 8).map((record) => (
               <View key={record.exerciseName} style={styles.analyticsWeekRow}>
-                <Text style={[styles.exerciseName, { flex: 1 }]}>
-                  {record.exerciseName}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.exerciseName}>
+                    {record.exerciseName}
+                  </Text>
+                  {record.best1rm !== null && record.best1rmDate ? (
+                    <Text style={styles.metaText}>
+                      Récord el {formatDate(record.best1rmDate)}
+                    </Text>
+                  ) : null}
+                </View>
                 <Text style={styles.analyticsWeekCount}>
-                  {record.bestWeight === null
-                    ? ""
-                    : `Peso máx. ${displayNumber(record.bestWeight)} ${weightUnit}`}
-                  {record.bestWeight !== null && record.bestReps !== null
-                    ? " · "
-                    : ""}
-                  {record.bestReps === null
-                    ? ""
-                    : `Reps máx. ${record.bestReps}`}
+                  {[
+                    record.bestWeight === null
+                      ? null
+                      : `Peso máx. ${displayNumber(record.bestWeight)} ${weightUnit}`,
+                    record.best1rm === null
+                      ? null
+                      : `1RM ${displayNumber(record.best1rm)} ${weightUnit}`,
+                    record.bestReps === null
+                      ? null
+                      : `Reps máx. ${record.bestReps}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </Text>
               </View>
             ))

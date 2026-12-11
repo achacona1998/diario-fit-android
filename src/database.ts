@@ -127,6 +127,8 @@ export type PersonalRecord = {
   exerciseName: string;
   bestWeight: number | null;
   bestReps: number | null;
+  best1rm: number | null;
+  best1rmDate: string | null;
 };
 
 export type AuditLogEntry = {
@@ -1704,19 +1706,68 @@ export async function listExerciseProgress(
   );
 }
 
+type PersonalRecordRow = {
+  groupKey: string;
+  exerciseName: string;
+  weight: number | null;
+  reps: number | null;
+  date: string;
+};
+
 export async function listPersonalRecords(): Promise<PersonalRecord[]> {
   const db = await getDatabase();
-  return db.getAllAsync<PersonalRecord>(
-    `SELECT COALESCE(el.name, MIN(se.name)) AS exerciseName,
-            MAX(ws.weight) AS bestWeight, MAX(ws.reps) AS bestReps
+  const rows = await db.getAllAsync<PersonalRecordRow>(
+    `SELECT COALESCE(se.library_exercise_id, lower(se.name)) AS groupKey,
+            COALESCE(el.name, se.name) AS exerciseName,
+            ws.weight AS weight, ws.reps AS reps, s.date AS date
      FROM sessions s
      JOIN session_exercises se ON se.session_id = s.id
      JOIN workout_sets ws ON ws.session_exercise_id = se.id
      LEFT JOIN exercise_library el ON el.id = se.library_exercise_id
      WHERE s.status = 'completed' AND ws.reps IS NOT NULL
        AND ws.set_type IS NOT 'warmup'
-     GROUP BY COALESCE(se.library_exercise_id, lower(se.name))
-     ORDER BY exerciseName COLLATE NOCASE`,
+     ORDER BY s.date ASC, s.id ASC`,
+  );
+  const byExercise = new Map<string, PersonalRecord>();
+  for (const row of rows) {
+    let record = byExercise.get(row.groupKey);
+    if (!record) {
+      record = {
+        exerciseName: row.exerciseName,
+        bestWeight: null,
+        bestReps: null,
+        best1rm: null,
+        best1rmDate: null,
+      };
+      byExercise.set(row.groupKey, record);
+    }
+    if (
+      row.weight !== null &&
+      (record.bestWeight === null || row.weight > record.bestWeight)
+    ) {
+      record.bestWeight = row.weight;
+    }
+    if (
+      row.reps !== null &&
+      (record.bestReps === null || row.reps > record.bestReps)
+    ) {
+      record.bestReps = row.reps;
+    }
+    if (
+      row.weight !== null &&
+      row.weight > 0 &&
+      row.reps !== null &&
+      row.reps > 0
+    ) {
+      const estimated = row.weight * (1 + row.reps / 30);
+      if (record.best1rm === null || estimated > record.best1rm) {
+        record.best1rm = estimated;
+        record.best1rmDate = row.date;
+      }
+    }
+  }
+  return [...byExercise.values()].sort((a, b) =>
+    a.exerciseName.localeCompare(b.exerciseName, "es"),
   );
 }
 
