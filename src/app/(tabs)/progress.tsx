@@ -1,5 +1,6 @@
 import { Card, SectionTitle, Field } from "../../components/ui";
 import { useThemeStyles } from "../../hooks/useTheme";
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Circle, Line } from "react-native-svg";
 import type {
@@ -57,6 +58,7 @@ export default function ProgressScreen() {
     presentationMode,
   } = useWorkout();
   const { COLORS, styles } = useThemeStyles();
+  const [muscleGroupFilter, setMuscleGroupFilter] = useState("");
   const selectProgressExercise = (name: string) => {
     setSelectedProgressExercise(name);
     const entry = exerciseLibrary.find(
@@ -119,6 +121,44 @@ export default function ProgressScreen() {
       0,
     );
     const weeklyBodyweightSets = thisWeekMuscleVolume.reduce(
+      (total, item) => total + item.bodyweightSets,
+      0,
+    );
+    const muscleGroups = Array.from(
+      new Set(weeklyMuscleVolume.map((item) => item.muscleGroup)),
+    ).sort((a, b) => a.localeCompare(b, "es"));
+    const activeMuscleGroup =
+      muscleGroups.find(
+        (group) =>
+          group.toLocaleLowerCase("es") ===
+          muscleGroupFilter.toLocaleLowerCase("es"),
+      ) ||
+      muscleGroups[0] ||
+      "";
+    const muscleWeeks = [...analysisWeeks].reverse();
+    const muscleSeries = muscleWeeks.map((weekStart) => {
+      const entry = weeklyMuscleVolume.find(
+        (item) =>
+          item.weekStart === weekStart &&
+          item.muscleGroup === activeMuscleGroup,
+      );
+      return {
+        weekStart,
+        volume: entry?.volume ?? 0,
+        bodyweightSets: entry?.bodyweightSets ?? 0,
+      };
+    });
+    const muscleMaxVolume = Math.max(
+      ...muscleSeries.map((item) => item.volume),
+      0,
+    );
+    const muscleBars = muscleSeries.map((item) => ({
+      ...item,
+      height:
+        muscleMaxVolume === 0 ? 17 : 17 + (item.volume / muscleMaxVolume) * 55,
+    }));
+    const muscleChartWidth = Math.max(muscleBars.length * 67, 250);
+    const activeMuscleBodyweightSets = muscleSeries.reduce(
       (total, item) => total + item.bodyweightSets,
       0,
     );
@@ -780,14 +820,108 @@ export default function ProgressScreen() {
           )}
         </Card>
         <Card>
+          <Text style={styles.sectionTitle}>
+            Volumen semanal por grupo muscular
+          </Text>
+          <Text style={styles.metaText}>
+            Volumen = peso × repeticiones (solo carga externa). Elige un grupo
+            para ver su evolución en las últimas 8 semanas.
+          </Text>
+          {muscleGroups.length ? (
+            <>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.progressChipScroll}>
+                {muscleGroups.map((group) => {
+                  const selected = group === activeMuscleGroup;
+                  return (
+                    <Pressable
+                      key={group}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={`Ver volumen de ${group}`}
+                      onPress={() => setMuscleGroupFilter(group)}
+                      style={[
+                        styles.progressChip,
+                        selected && styles.progressChipSelected,
+                      ]}>
+                      <Text
+                        style={[
+                          styles.progressChipText,
+                          selected && styles.progressChipTextSelected,
+                        ]}>
+                        {group}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View
+                  style={[styles.progressChart, { width: muscleChartWidth }]}>
+                  <View style={styles.progressChartValuesRow}>
+                    {muscleBars.map((item) => (
+                      <Text
+                        key={item.weekStart}
+                        style={styles.progressChartValue}>
+                        {displayNumber(item.volume, 0)}
+                      </Text>
+                    ))}
+                  </View>
+                  <View style={styles.progressChartPlot}>
+                    {muscleBars.map((item) => (
+                      <View
+                        key={item.weekStart}
+                        style={styles.progressChartColumn}>
+                        <View
+                          style={[
+                            styles.progressChartBar,
+                            { height: item.height },
+                            item.weekStart === currentWeekStart &&
+                              styles.progressChartBarCurrent,
+                          ]}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                  <View style={styles.progressChartDatesRow}>
+                    {muscleBars.map((item) => (
+                      <Text
+                        key={item.weekStart}
+                        style={styles.progressChartDate}>
+                        {formatDate(item.weekStart, {
+                          day: "numeric",
+                          month: "short",
+                        })}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+              </ScrollView>
+              <Text style={styles.chartCaption}>
+                {activeMuscleGroup} · {weightUnit}·reps de carga externa ·{" "}
+                {activeMuscleBodyweightSets}{" "}
+                {activeMuscleBodyweightSets === 1
+                  ? "serie a peso corporal"
+                  : "series a peso corporal"}{" "}
+                (no suman volumen)
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.bodyText}>
+              Completa una sesión con ejercicios de la biblioteca para ver el
+              volumen por grupo muscular.
+            </Text>
+          )}
+        </Card>
+        <Card>
           <Text style={styles.sectionTitle}>Récords personales</Text>
           {personalRecords.length ? (
             personalRecords.slice(0, 8).map((record) => (
               <View key={record.exerciseName} style={styles.analyticsWeekRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.exerciseName}>
-                    {record.exerciseName}
-                  </Text>
+                  <Text style={styles.exerciseName}>{record.exerciseName}</Text>
                   {record.best1rm !== null && record.best1rmDate ? (
                     <Text style={styles.metaText}>
                       Récord el {formatDate(record.best1rmDate)}
