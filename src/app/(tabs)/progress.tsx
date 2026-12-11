@@ -162,6 +162,19 @@ export default function ProgressScreen() {
       (total, item) => total + item.bodyweightSets,
       0,
     );
+    // Variación neutral (sin juicio bueno/malo) frente a la semana anterior.
+    const previousWeekStart = analysisWeeks[1];
+    const previousMuscleVolume = new Map(
+      weeklyMuscleVolume
+        .filter((item) => item.weekStart === previousWeekStart)
+        .map((item) => [item.muscleGroup, item.volume]),
+    );
+    const muscleVariation = (group: string, volume: number): string => {
+      const previous = previousMuscleVolume.get(group);
+      if (previous === undefined || previous === 0) return "sin semana previa";
+      const change = ((volume - previous) / previous) * 100;
+      return `${change > 0 ? "+" : ""}${displayNumber(change, 0)}%`;
+    };
     const timedExercise = isTimedExercise({ name: selectedProgressExercise });
     const selectedLibraryEntry = exerciseLibrary.find(
       (entry) =>
@@ -805,6 +818,10 @@ export default function ProgressScreen() {
                   <Text style={styles.metaText}>
                     {item.completedSets} series · {item.weightedSets} con carga
                     · {item.bodyweightSets} peso corporal
+                  </Text>
+                  <Text style={styles.metaText}>
+                    vs. semana anterior:{" "}
+                    {muscleVariation(item.muscleGroup, item.volume)}
                   </Text>
                 </View>
                 <Text style={styles.analyticsWeekCount}>
